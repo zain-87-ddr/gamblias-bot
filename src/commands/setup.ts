@@ -1,4 +1,3 @@
-
 import {
   ActionRowBuilder,
   ComponentType,
@@ -20,32 +19,24 @@ import type {
   GuildLanguage,
 } from "../settings/guild-settings.ts";
 
-import { t } from "../i18n/index.ts";
+import {
+  getSystemName,
+  normalizeLanguage,
+  t,
+} from "../i18n/index.ts";
 
 export const setupCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("setup")
-    .setDescription("Configure the server system and language."),
+    .setDescription("Configure the server system and language.")
+    .setDescriptionLocalizations({
+      "ar": "إعداد النظام واختيار لغة السيرفر.",
+    }),
 
   async execute(interaction) {
     if (!interaction.guild) {
       await interaction.reply({
         content: t("en", "setup.guildOnly"),
-        ephemeral: true,
-      });
-      return;
-    }
-
-    if (
-      !interaction.memberPermissions?.has(
-        PermissionFlagsBits.Administrator,
-      )
-    ) {
-      const language =
-        await getGuildLanguage(interaction.guild.id) ?? "en";
-
-      await interaction.reply({
-        content: t(language, "setup.adminOnly"),
         ephemeral: true,
       });
       return;
@@ -70,28 +61,39 @@ export const setupCommand: BotCommand = {
       return;
     }
 
-    const displayLanguage: GuildLanguage =
-      currentLanguage ?? "en";
+    const displayLanguage = normalizeLanguage(currentLanguage);
+
+    if (
+      !interaction.memberPermissions?.has(
+        PermissionFlagsBits.Administrator,
+      )
+    ) {
+      await interaction.reply({
+        content: t(displayLanguage, "setup.adminOnly"),
+        ephemeral: true,
+      });
+      return;
+    }
+
+    const description = [
+      "🇪🇬 **العربية**",
+      "🇬🇧 **English**",
+      "",
+      t(displayLanguage, "setup.description"),
+      "",
+      t(displayLanguage, "setup.choose"),
+      "",
+      currentLanguage
+        ? t(displayLanguage, "setup.current")
+        : "",
+    ].filter(Boolean).join("\n");
 
     const embed = new EmbedBuilder()
       .setColor(0x5865f2)
       .setTitle(`⚙️ ${t(displayLanguage, "setup.title")}`)
-      .setDescription(
-        [
-          "🇪🇬 **العربية**",
-          "🇬🇧 **English**",
-          "",
-          t(displayLanguage, "setup.description"),
-          "",
-          t(displayLanguage, "setup.choose"),
-          "",
-          currentLanguage
-            ? t(displayLanguage, "setup.current")
-            : "",
-        ].filter(Boolean).join("\n"),
-      )
+      .setDescription(description)
       .setFooter({
-        text: `${guild.name} System`,
+        text: getSystemName(guild.name),
       })
       .setTimestamp();
 
