@@ -1,4 +1,3 @@
-
 import {
   mkdir,
   readFile,
@@ -43,7 +42,7 @@ function isRecord(
   );
 }
 
-function isGuildLanguage(
+export function isGuildLanguage(
   value: unknown,
 ): value is GuildLanguage {
   return value === "ar" || value === "en";
@@ -163,13 +162,27 @@ export async function getGuildLanguage(
   return settings.language ?? null;
 }
 
+/**
+ * Returns the configured language, or English before initial setup.
+ */
+export async function getGuildLanguageOrDefault(
+  guildId: string,
+): Promise<GuildLanguage> {
+  return (await getGuildLanguage(guildId)) ?? "en";
+}
+
 export function setGuildLanguage(
   guildId: string,
   language: GuildLanguage,
 ): Promise<GuildSettings> {
+  if (!isGuildLanguage(language)) {
+    return Promise.reject(
+      new Error(`Unsupported guild language: ${String(language)}`),
+    );
+  }
+
   return updateStore((store) => {
     const now = Date.now();
-
     const previous = store[guildId] ?? {};
 
     const updated: GuildSettings = {
@@ -181,8 +194,6 @@ export function setGuildLanguage(
 
     store[guildId] = updated;
 
-    return {
-      ...updated,
-    };
+    return { ...updated };
   });
 }
