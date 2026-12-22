@@ -1,12 +1,12 @@
-
 import type { GuildLanguage } from "../settings/guild-settings.ts";
 
 const translations = {
   ar: {
+    // Setup
     "setup.title": "إعداد النظام",
     "setup.description":
-      "مرحبًا بك! اختار اللغة الافتراضية التي تريد استخدامها في هذا السيرفر.",
-    "setup.choose": "اختار لغة السيرفر",
+      "مرحبًا بك! اختر اللغة الافتراضية التي تريد استخدامها في هذا السيرفر.",
+    "setup.choose": "اختر لغة السيرفر",
     "setup.arabic": "العربية",
     "setup.english": "English",
     "setup.arabicDescription": "استخدام النظام باللغة العربية.",
@@ -19,9 +19,20 @@ const translations = {
     "setup.timeout": "انتهى وقت اختيار اللغة. استخدم /setup للمحاولة مرة أخرى.",
     "setup.error": "❌ حدث خطأ أثناء حفظ إعدادات اللغة.",
     "setup.otherUser": "هذه القائمة مخصصة للشخص الذي بدأ الإعداد.",
+
+    // Common
+    "common.error": "❌ حدث خطأ غير متوقع. حاول مرة أخرى.",
+    "common.guildOnly": "❌ يجب استخدام هذا الأمر داخل سيرفر.",
+    "common.permissionDenied": "❌ ليس لديك صلاحية لاستخدام هذا الأمر.",
+
+    // Ping
+    "ping.description": "اختبر استجابة البوت.",
+    "ping.response": "🏓 Pong!",
+    "ping.gatewayLatency": "سرعة اتصال البوابة",
   },
 
   en: {
+    // Setup
     "setup.title": "System Setup",
     "setup.description":
       "Welcome! Choose the default language you want to use in this server.",
@@ -38,6 +49,16 @@ const translations = {
     "setup.timeout": "Language selection timed out. Use /setup to try again.",
     "setup.error": "❌ An error occurred while saving the language settings.",
     "setup.otherUser": "This menu belongs to the administrator who started setup.",
+
+    // Common
+    "common.error": "❌ An unexpected error occurred. Please try again.",
+    "common.guildOnly": "❌ This command must be used inside a server.",
+    "common.permissionDenied": "❌ You don't have permission to use this command.",
+
+    // Ping
+    "ping.description": "Check whether the bot is responding.",
+    "ping.response": "🏓 Pong!",
+    "ping.gatewayLatency": "Gateway latency",
   },
 } as const;
 
