@@ -7,6 +7,7 @@ import {
 
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
 
 export function registerLockSystem(client: Client) {
   client.on("messageCreate", async (message) => {
@@ -15,23 +16,25 @@ export function registerLockSystem(client: Client) {
       if (!message.guild) return;
       if (!message.channel.isTextBased()) return;
 
+      const language = await getGuildTextLanguage(message.guild.id);
+      const t = (ar: string, en: string) => language === "ar" ? ar : en;
+
       const content = message.content.trim();
 
-      if (content !== "قفل" && content !== "فتح") {
-        return;
-      }
+      if (content !== "قفل" && content !== "فتح") return;
 
       if (!message.member) return;
 
-      const permission =
-        content === "قفل" ? "channels.lock" : "channels.unlock";
-
-      const permissionName =
-        content === "قفل" ? "Lock" : "Unlock";
+      const isLock = content === "قفل";
+      const permission = isLock ? "channels.lock" : "channels.unlock";
+      const permissionName = isLock ? "Lock" : "Unlock";
 
       if (!hasBotPermission(message.guild.id, message.member, permission)) {
         await message.reply({
-          content: `❌ مش مسموح لك تستخدم Permission **${permissionName}**.`,
+          content: t(
+            `❌ مش مسموح لك تستخدم Permission **${permissionName}**.`,
+            `❌ You are not allowed to use the **${permissionName}** permission.`,
+          ),
         });
         return;
       }
@@ -40,7 +43,10 @@ export function registerLockSystem(client: Client) {
 
       if (channel.type !== 0) {
         await message.reply({
-          content: "❌ الأمر ده يشتغل في القنوات النصية فقط.",
+          content: t(
+            "❌ الأمر ده يشتغل في القنوات النصية فقط.",
+            "❌ This command only works in text channels.",
+          ),
         });
         return;
       }
@@ -49,27 +55,30 @@ export function registerLockSystem(client: Client) {
 
       if (!botMember) {
         await message.reply({
-          content: "❌ مش قادر أحدد البوت داخل السيرفر.",
+          content: t(
+            "❌ مش قادر أحدد البوت داخل السيرفر.",
+            "❌ Could not identify the bot in this server.",
+          ),
         });
         return;
       }
 
       if (!botMember.permissions.has(PermissionFlagsBits.ManageChannels)) {
         await message.reply({
-          content:
+          content: t(
             "❌ البوت محتاج صلاحية **Manage Channels** عشان يقدر يقفل أو يفتح القناة.",
+            "❌ The bot needs **Manage Channels** permission to lock or unlock this channel.",
+          ),
         });
         return;
       }
 
       const everyoneRole = message.guild.roles.everyone;
 
-      if (content === "قفل") {
+      if (isLock) {
         await (channel as TextChannel).permissionOverwrites.edit(
           everyoneRole,
-          {
-            SendMessages: false,
-          },
+          { SendMessages: false },
         );
 
         const embed = applyEmbedStyle(
@@ -77,14 +86,16 @@ export function registerLockSystem(client: Client) {
           "lock",
           new EmbedBuilder()
             .setColor(0xed4245)
-            .setTitle("🔒 تم قفل القناة")
+            .setTitle(t("🔒 تم قفل القناة", "🔒 Channel Locked"))
             .setDescription(
-              `📍 **القناة:** ${channel}\n` +
-              `🛡️ **بواسطة:** ${message.member}`,
+              t(
+                `📍 **القناة:** ${channel}\n🛡️ **بواسطة:** ${message.member}`,
+                `📍 **Channel:** ${channel}\n🛡️ **By:** ${message.member}`,
+              ),
             )
             .setTimestamp()
             .setFooter({
-              text: "Gamblias • Lock System",
+              text: t("نظام قفل القنوات", "Channel Lock System"),
             }),
           {
             channel: channel.toString(),
@@ -92,18 +103,13 @@ export function registerLockSystem(client: Client) {
           },
         );
 
-        await message.reply({
-          embeds: [embed],
-        });
-
+        await message.reply({ embeds: [embed] });
         return;
       }
 
       await (channel as TextChannel).permissionOverwrites.edit(
         everyoneRole,
-        {
-          SendMessages: null,
-        },
+        { SendMessages: null },
       );
 
       const embed = applyEmbedStyle(
@@ -111,14 +117,16 @@ export function registerLockSystem(client: Client) {
         "unlock",
         new EmbedBuilder()
           .setColor(0x57f287)
-          .setTitle("🔓 تم فتح القناة")
+          .setTitle(t("🔓 تم فتح القناة", "🔓 Channel Unlocked"))
           .setDescription(
-            `📍 **القناة:** ${channel}\n` +
-            `🛡️ **بواسطة:** ${message.member}`,
+            t(
+              `📍 **القناة:** ${channel}\n🛡️ **بواسطة:** ${message.member}`,
+              `📍 **Channel:** ${channel}\n🛡️ **By:** ${message.member}`,
+            ),
           )
           .setTimestamp()
           .setFooter({
-            text: "Gamblias • Lock System",
+            text: t("نظام فتح القنوات", "Channel Unlock System"),
           }),
         {
           channel: channel.toString(),
@@ -126,15 +134,17 @@ export function registerLockSystem(client: Client) {
         },
       );
 
-      await message.reply({
-        embeds: [embed],
-      });
+      await message.reply({ embeds: [embed] });
     } catch (error) {
       console.error("[LockSystem] Error:", error);
 
-      if (!message.replied) {
+      if (!message.replied && message.guild) {
+        const language = await getGuildTextLanguage(message.guild.id);
+
         await message.reply({
-          content: "❌ حصل خطأ أثناء قفل أو فتح القناة.",
+          content: language === "ar"
+            ? "❌ حصل خطأ أثناء قفل أو فتح القناة."
+            : "❌ An error occurred while locking or unlocking the channel.",
         });
       }
     }
