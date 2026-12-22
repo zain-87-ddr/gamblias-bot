@@ -1,3 +1,4 @@
+
 import {
   EmbedBuilder,
   Events,
@@ -6,26 +7,50 @@ import {
   type GuildMember,
   type Message,
 } from "discord.js";
+
 import {
   initializeSpamStore,
   recordSpamMessage,
   type SpamMessageRecord,
 } from "./spam-store.js";
+
 import { sendAutoModLog } from "../logs/index.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
 
 const SPAM_TIMEOUT_MS = 10 * 60 * 1000;
 
-function spamEmbed(member: GuildMember) {
+async function spamEmbed(member: GuildMember) {
+  const language = await getGuildTextLanguage(member.guild.id);
+
   return new EmbedBuilder()
     .setColor(0xef4444)
-    .setTitle("🚨 تم إعطاء تايم أوت بسبب السبام")
+    .setTitle(
+      language === "ar"
+        ? "🚨 تم إعطاء تايم أوت بسبب السبام"
+        : "🚨 Timeout Issued for Spam",
+    )
     .addFields(
-      { name: "👤 العضو", value: member.toString(), inline: true },
-      { name: "🛡️ الإجراء", value: "تايم أوت", inline: true },
-      { name: "⏳ المدة", value: "10 دقائق", inline: true },
       {
-        name: "📝 السبب",
-        value: "إرسال رسائل بشكل متكرر",
+        name: language === "ar" ? "👤 العضو" : "👤 Member",
+        value: member.toString(),
+        inline: true,
+      },
+      {
+        name: language === "ar" ? "🛡️ الإجراء" : "🛡️ Action",
+        value: language === "ar" ? "تايم أوت" : "Timeout",
+        inline: true,
+      },
+      {
+        name: language === "ar" ? "⏳ المدة" : "⏳ Duration",
+        value: language === "ar" ? "10 دقائق" : "10 minutes",
+        inline: true,
+      },
+      {
+        name: language === "ar" ? "📝 السبب" : "📝 Reason",
+        value:
+          language === "ar"
+            ? "إرسال رسائل بشكل متكرر"
+            : "Sending messages repeatedly",
         inline: false,
       },
     )
@@ -83,12 +108,8 @@ async function handleSpam(message: Message) {
 
   if (
     message.member.id === message.guild.ownerId ||
-    message.member.permissions.has(
-      PermissionFlagsBits.ModerateMembers,
-    ) ||
-    !botMember.permissions.has(
-      PermissionFlagsBits.ModerateMembers,
-    ) ||
+    message.member.permissions.has(PermissionFlagsBits.ModerateMembers) ||
+    !botMember.permissions.has(PermissionFlagsBits.ModerateMembers) ||
     botMember.roles.highest.comparePositionTo(
       message.member.roles.highest,
     ) <= 0
@@ -106,14 +127,11 @@ async function handleSpam(message: Message) {
     },
   );
 
-  if (!detection.triggered) {
-    return;
-  }
+  if (!detection.triggered) return;
 
-  const guildChannel =
-    message.guild.channels.cache.get(
-      message.channel.id,
-    );
+  const guildChannel = message.guild.channels.cache.get(
+    message.channel.id,
+  );
 
   if (
     guildChannel &&
@@ -121,54 +139,45 @@ async function handleSpam(message: Message) {
       .permissionsIn(guildChannel)
       .has(PermissionFlagsBits.ManageMessages)
   ) {
-    await deleteSpamMessages(
-      message,
-      detection.messages,
-    );
+    await deleteSpamMessages(message, detection.messages);
   }
 
-  await message.member.timeout(
-    SPAM_TIMEOUT_MS,
-    "إرسال رسائل بشكل متكرر",
-  );
+  const language = await getGuildTextLanguage(message.guild.id);
+  const reason =
+    language === "ar"
+      ? "إرسال رسائل بشكل متكرر"
+      : "Sending messages repeatedly";
+
+  await message.member.timeout(SPAM_TIMEOUT_MS, reason);
 
   await sendAutoModLog(
     message.guild,
     message.member.toString(),
     "Anti-Spam",
-    "⏱️ تايم أوت",
-    "إرسال رسائل بشكل متكرر — المدة: 10 دقائق",
+    language === "ar" ? "⏱️ تايم أوت" : "⏱️ Timeout",
+    language === "ar"
+      ? "إرسال رسائل بشكل متكرر — المدة: 10 دقائق"
+      : "Repeated messages — Duration: 10 minutes",
     message.channel.toString(),
   );
 
-  if (!message.channel.isSendable()) {
-    return;
-  }
+  if (!message.channel.isSendable()) return;
 
   await message.channel.send({
-    embeds: [spamEmbed(message.member)],
+    embeds: [await spamEmbed(message.member)],
   });
 }
 
 export function registerAntiSpam(client: Client) {
   void initializeSpamStore().catch((error) => {
-    console.error(
-      "Could not initialize spam store:",
-      error,
-    );
+    console.error("Could not initialize spam store:", error);
   });
 
-  client.on(
-    Events.MessageCreate,
-    async (message) => {
-      try {
-        await handleSpam(message);
-      } catch (error) {
-        console.error(
-          "Anti-spam system error:",
-          error,
-        );
-      }
-    },
-  );
+  client.on(Events.MessageCreate, async (message) => {
+    try {
+      await handleSpam(message);
+    } catch (error) {
+      console.error("Anti-spam system error:", error);
+    }
+  });
 }
