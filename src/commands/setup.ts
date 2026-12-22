@@ -30,10 +30,9 @@ export const setupCommand: BotCommand = {
   async execute(interaction) {
     if (!interaction.guild) {
       await interaction.reply({
-        content: "This command must be used inside a server.",
+        content: t("en", "setup.guildOnly"),
         ephemeral: true,
       });
-
       return;
     }
 
@@ -42,12 +41,13 @@ export const setupCommand: BotCommand = {
         PermissionFlagsBits.Administrator,
       )
     ) {
+      const language =
+        await getGuildLanguage(interaction.guild.id) ?? "en";
+
       await interaction.reply({
-        content:
-          "You must have Administrator permission to use this command.",
+        content: t(language, "setup.adminOnly"),
         ephemeral: true,
       });
-
       return;
     }
 
@@ -64,10 +64,9 @@ export const setupCommand: BotCommand = {
       );
 
       await interaction.reply({
-        content: "Could not read the server settings.",
+        content: t("en", "setup.error"),
         ephemeral: true,
       });
-
       return;
     }
 
@@ -76,19 +75,20 @@ export const setupCommand: BotCommand = {
 
     const embed = new EmbedBuilder()
       .setColor(0x5865f2)
-      .setTitle("⚙️ Server System Setup")
+      .setTitle(`⚙️ ${t(displayLanguage, "setup.title")}`)
       .setDescription(
         [
           "🇪🇬 **العربية**",
           "🇬🇧 **English**",
           "",
-          "Choose the default language for this server.",
-          "اختار اللغة الافتراضية لهذا السيرفر.",
+          t(displayLanguage, "setup.description"),
+          "",
+          t(displayLanguage, "setup.choose"),
           "",
           currentLanguage
             ? t(displayLanguage, "setup.current")
-            : "No language has been selected yet.",
-        ].join("\n"),
+            : "",
+        ].filter(Boolean).join("\n"),
       )
       .setFooter({
         text: `${guild.name} System`,
@@ -97,19 +97,23 @@ export const setupCommand: BotCommand = {
 
     const languageMenu = new StringSelectMenuBuilder()
       .setCustomId("server_setup_language")
-      .setPlaceholder("Choose a language / اختار اللغة")
+      .setPlaceholder(t(displayLanguage, "setup.choose"))
       .setMinValues(1)
       .setMaxValues(1)
       .addOptions(
         new StringSelectMenuOptionBuilder()
-          .setLabel("العربية")
-          .setDescription("استخدام النظام باللغة العربية")
+          .setLabel(t(displayLanguage, "setup.arabic"))
+          .setDescription(
+            t(displayLanguage, "setup.arabicDescription"),
+          )
           .setValue("ar")
           .setEmoji("🇪🇬"),
 
         new StringSelectMenuOptionBuilder()
-          .setLabel("English")
-          .setDescription("Use the system in English")
+          .setLabel(t(displayLanguage, "setup.english"))
+          .setDescription(
+            t(displayLanguage, "setup.englishDescription"),
+          )
           .setValue("en")
           .setEmoji("🇬🇧"),
       );
@@ -130,11 +134,18 @@ export const setupCommand: BotCommand = {
       componentType: ComponentType.StringSelect,
       time: 120_000,
       filter: (selectInteraction) =>
-        selectInteraction.user.id === interaction.user.id &&
         selectInteraction.customId === "server_setup_language",
     });
 
     collector.on("collect", async (selectInteraction) => {
+      if (selectInteraction.user.id !== interaction.user.id) {
+        await selectInteraction.reply({
+          content: t(displayLanguage, "setup.otherUser"),
+          ephemeral: true,
+        });
+        return;
+      }
+
       const selectedLanguage = selectInteraction.values[0];
 
       if (
@@ -142,20 +153,16 @@ export const setupCommand: BotCommand = {
         selectedLanguage !== "en"
       ) {
         await selectInteraction.reply({
-          content: "Invalid language selection.",
+          content: t(displayLanguage, "setup.error"),
           ephemeral: true,
         });
-
         return;
       }
 
       try {
         const previousLanguage = await getGuildLanguage(guild.id);
 
-        await setGuildLanguage(
-          guild.id,
-          selectedLanguage,
-        );
+        await setGuildLanguage(guild.id, selectedLanguage);
 
         const confirmation = t(
           selectedLanguage,
@@ -178,8 +185,7 @@ export const setupCommand: BotCommand = {
         );
 
         await selectInteraction.update({
-          content:
-            "❌ Could not save the server language. Please try again.",
+          content: t(selectedLanguage, "setup.error"),
           embeds: [],
           components: [],
         });
@@ -195,13 +201,15 @@ export const setupCommand: BotCommand = {
 
       try {
         await interaction.editReply({
-          content:
-            "Language selection timed out. Run /setup to try again.",
+          content: t(displayLanguage, "setup.timeout"),
           embeds: [],
           components: [],
         });
       } catch (error) {
-        console.error("Could not update expired setup menu:", error);
+        console.error(
+          "Could not update expired setup menu:",
+          error,
+        );
       }
     });
   },
