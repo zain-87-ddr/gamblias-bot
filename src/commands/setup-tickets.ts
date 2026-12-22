@@ -5,11 +5,15 @@ import {
 
 import type { BotCommand } from "../types/command.js";
 import { sendTicketPanel } from "../tickets/ticket.ts";
+import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
 
 export const setupTicketsCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("setup-tickets")
     .setDescription("Send the Ticket System panel.")
+    .setDescriptionLocalizations({
+      ar: "إرسال لوحة نظام التذاكر.",
+    })
     .setDefaultMemberPermissions(
       PermissionFlagsBits.Administrator.toString(),
     ),
@@ -17,15 +21,21 @@ export const setupTicketsCommand: BotCommand = {
   async execute(interaction) {
     if (!interaction.guild) {
       await interaction.reply({
-        content: "❌ الأمر ده لازم يتستخدم داخل السيرفر.",
+        content: "❌ This command must be used inside a server.",
         ephemeral: true,
       });
       return;
     }
 
+    const language = await getGuildLanguageOrDefault(
+      interaction.guild.id,
+    );
+
     if (!interaction.channel?.isTextBased()) {
       await interaction.reply({
-        content: "❌ مش قادر أرسل الـTicket System في القناة دي.",
+        content: language === "ar"
+          ? "❌ مش قادر أرسل لوحة التذاكر في القناة دي."
+          : "❌ I can't send the ticket panel in this channel.",
         ephemeral: true,
       });
       return;
@@ -35,7 +45,9 @@ export const setupTicketsCommand: BotCommand = {
       await sendTicketPanel(interaction.channel as any);
 
       await interaction.reply({
-        content: "✅ تم إرسال Ticket System بنجاح.",
+        content: language === "ar"
+          ? "✅ تم إرسال لوحة نظام التذاكر بنجاح."
+          : "✅ The ticket system panel was sent successfully.",
         ephemeral: true,
       });
     } catch (error) {
@@ -43,7 +55,9 @@ export const setupTicketsCommand: BotCommand = {
 
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
-          content: "❌ حصل خطأ أثناء إرسال Ticket System.",
+          content: language === "ar"
+            ? "❌ حصل خطأ أثناء إرسال لوحة التذاكر."
+            : "❌ An error occurred while sending the ticket panel.",
           ephemeral: true,
         });
       }
