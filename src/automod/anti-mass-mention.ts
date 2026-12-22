@@ -1,3 +1,4 @@
+
 import {
   EmbedBuilder,
   Events,
@@ -6,43 +7,46 @@ import {
   type GuildMember,
   type Message,
 } from "discord.js";
+
 import { MASS_MENTION_THRESHOLD } from "./mass-mention-config.js";
 import { sendAutoModLog } from "../logs/index.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
 
-const MASS_MENTION_TIMEOUT_MS =
-  10 * 60 * 1000;
+const MASS_MENTION_TIMEOUT_MS = 10 * 60 * 1000;
+const messagesBeingHandled = new Set<string>();
 
-const messagesBeingHandled =
-  new Set<string>();
+async function massMentionEmbed(member: GuildMember) {
+  const language = await getGuildTextLanguage(member.guild.id);
 
-function massMentionEmbed(
-  member: GuildMember,
-) {
   return new EmbedBuilder()
     .setColor(0xef4444)
     .setTitle(
-      "🚨 تم إعطاء تايم أوت بسبب المنشنات",
+      language === "ar"
+        ? "🚨 تم إعطاء تايم أوت بسبب المنشنات"
+        : "🚨 Timeout Issued for Mass Mentions",
     )
     .addFields(
       {
-        name: "👤 العضو",
+        name: language === "ar" ? "👤 العضو" : "👤 Member",
         value: member.toString(),
         inline: true,
       },
       {
-        name: "🛡️ الإجراء",
-        value: "تايم أوت",
+        name: language === "ar" ? "🛡️ الإجراء" : "🛡️ Action",
+        value: language === "ar" ? "تايم أوت" : "Timeout",
         inline: true,
       },
       {
-        name: "⏳ المدة",
-        value: "10 دقائق",
+        name: language === "ar" ? "⏳ المدة" : "⏳ Duration",
+        value: language === "ar" ? "10 دقائق" : "10 minutes",
         inline: true,
       },
       {
-        name: "📝 السبب",
+        name: language === "ar" ? "📝 السبب" : "📝 Reason",
         value:
-          "عمل منشن لعدد كبير من الأعضاء",
+          language === "ar"
+            ? "عمل منشن لعدد كبير من الأعضاء"
+            : "Mentioning too many members",
         inline: false,
       },
     )
@@ -55,9 +59,7 @@ function massMentionEmbed(
     .setTimestamp();
 }
 
-async function handleMassMention(
-  message: Message,
-) {
+async function handleMassMention(message: Message) {
   if (
     !message.guild ||
     !message.member ||
@@ -67,26 +69,18 @@ async function handleMassMention(
     return;
   }
 
-  const uniqueMentionCount =
-    new Set(
-      message.mentions.users.keys(),
-    ).size;
+  const uniqueMentionCount = new Set(
+    message.mentions.users.keys(),
+  ).size;
 
-  if (
-    uniqueMentionCount <
-    MASS_MENTION_THRESHOLD
-  ) {
-    return;
-  }
+  if (uniqueMentionCount < MASS_MENTION_THRESHOLD) return;
 
   messagesBeingHandled.add(message.id);
 
   try {
     if (
-      message.member.id ===
-        message.guild.ownerId ||
-      message.member.id ===
-        message.client.user?.id
+      message.member.id === message.guild.ownerId ||
+      message.member.id === message.client.user?.id
     ) {
       return;
     }
@@ -96,9 +90,7 @@ async function handleMassMention(
       (await message.guild.members.fetchMe());
 
     if (
-      !botMember.permissions.has(
-        PermissionFlagsBits.ModerateMembers,
-      ) ||
+      !botMember.permissions.has(PermissionFlagsBits.ModerateMembers) ||
       botMember.roles.highest.comparePositionTo(
         message.member.roles.highest,
       ) <= 0
@@ -106,74 +98,58 @@ async function handleMassMention(
       return;
     }
 
-    const guildChannel =
-      message.guild.channels.cache.get(
-        message.channel.id,
-      );
+    const guildChannel = message.guild.channels.cache.get(
+      message.channel.id,
+    );
 
     if (
       guildChannel &&
       botMember
         .permissionsIn(guildChannel)
-        .has(
-          PermissionFlagsBits.ManageMessages,
-        )
+        .has(PermissionFlagsBits.ManageMessages)
     ) {
       try {
         await message.delete();
       } catch {
-        // Continue with the timeout if the message cannot be deleted.
+        // Continue with the timeout if deletion fails.
       }
     }
 
-    await message.member.timeout(
-      MASS_MENTION_TIMEOUT_MS,
-      "عمل منشن لعدد كبير من الأعضاء",
-    );
+    const language = await getGuildTextLanguage(message.guild.id);
+    const reason =
+      language === "ar"
+        ? "عمل منشن لعدد كبير من الأعضاء"
+        : "Mentioning too many members";
+
+    await message.member.timeout(MASS_MENTION_TIMEOUT_MS, reason);
 
     await sendAutoModLog(
       message.guild,
       message.member.toString(),
       "Anti-Mass-Mention",
-      "⏱️ تايم أوت",
-      `عمل منشن لعدد كبير من الأعضاء — عدد المنشنات: ${uniqueMentionCount} — المدة: 10 دقائق`,
+      language === "ar" ? "⏱️ تايم أوت" : "⏱️ Timeout",
+      language === "ar"
+        ? `منشنات جماعية — العدد: ${uniqueMentionCount} — المدة: 10 دقائق`
+        : `Mass mentions — Count: ${uniqueMentionCount} — Duration: 10 minutes`,
       message.channel.toString(),
     );
 
-    if (!message.channel.isSendable()) {
-      return;
-    }
+    if (!message.channel.isSendable()) return;
 
     await message.channel.send({
-      embeds: [
-        massMentionEmbed(
-          message.member,
-        ),
-      ],
+      embeds: [await massMentionEmbed(message.member)],
     });
   } finally {
-    messagesBeingHandled.delete(
-      message.id,
-    );
+    messagesBeingHandled.delete(message.id);
   }
 }
 
-export function registerAntiMassMention(
-  client: Client,
-) {
-  client.on(
-    Events.MessageCreate,
-    async (message) => {
-      try {
-        await handleMassMention(
-          message,
-        );
-      } catch (error) {
-        console.error(
-          "Anti-mass mention system error:",
-          error,
-        );
-      }
-    },
-  );
+export function registerAntiMassMention(client: Client) {
+  client.on(Events.MessageCreate, async (message) => {
+    try {
+      await handleMassMention(message);
+    } catch (error) {
+      console.error("Anti-mass mention system error:", error);
+    }
+  });
 }
