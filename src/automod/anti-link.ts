@@ -1,3 +1,4 @@
+
 import {
   EmbedBuilder,
   Events,
@@ -5,24 +6,64 @@ import {
   type Client,
   type Message,
 } from "discord.js";
+
 import { ALLOWED_LINK_DOMAINS } from "./allowed-domains.js";
 import { sendAutoModLog } from "../logs/index.ts";
+import { guildText, getGuildTextLanguage } from "../i18n/runtime.ts";
 
 const LINK_PATTERN = /https?:\/\/[^\s<>()]+/gi;
 
-function linkEmbed(message: Message) {
+function normalizeHostname(hostname: string) {
+  return hostname.toLowerCase().replace(/^www\./, "");
+}
+
+function isAllowedDomain(hostname: string) {
+  const normalizedHostname = normalizeHostname(hostname);
+
+  return ALLOWED_LINK_DOMAINS.some((domain) => {
+    const normalizedDomain = normalizeHostname(domain);
+
+    return (
+      normalizedHostname === normalizedDomain ||
+      normalizedHostname.endsWith(`.${normalizedDomain}`)
+    );
+  });
+}
+
+function hasBlockedLink(content: string) {
+  return [...content.matchAll(LINK_PATTERN)].some((match) => {
+    const candidate = match[0].replace(/[.,!?;:]+$/, "");
+
+    try {
+      return !isAllowedDomain(new URL(candidate).hostname);
+    } catch {
+      return true;
+    }
+  });
+}
+
+async function createLinkEmbed(message: Message) {
+  const language = await getGuildTextLanguage(message.guild!.id);
+
   return new EmbedBuilder()
     .setColor(0xf59e0b)
-    .setTitle("🔗 تم حذف الرسالة")
+    .setTitle(
+      language === "ar"
+        ? "🔗 تم حذف الرسالة"
+        : "🔗 Message Deleted",
+    )
     .addFields(
       {
-        name: "👤 العضو",
+        name: language === "ar" ? "👤 العضو" : "👤 Member",
         value: message.author.toString(),
         inline: true,
       },
       {
-        name: "📝 السبب",
-        value: "إرسال روابط غير مسموح بها",
+        name: language === "ar" ? "📝 السبب" : "📝 Reason",
+        value:
+          language === "ar"
+            ? "إرسال روابط غير مسموح بها"
+            : "Posting a link that is not allowed",
         inline: false,
       },
     )
@@ -35,46 +76,6 @@ function linkEmbed(message: Message) {
     .setTimestamp();
 }
 
-function normalizeHostname(hostname: string) {
-  return hostname.toLowerCase().replace(/^www\./, "");
-}
-
-function isAllowedDomain(hostname: string) {
-  const normalizedHostname =
-    normalizeHostname(hostname);
-
-  return ALLOWED_LINK_DOMAINS.some((domain) => {
-    const normalizedDomain =
-      normalizeHostname(domain);
-
-    return (
-      normalizedHostname === normalizedDomain ||
-      normalizedHostname.endsWith(
-        `.${normalizedDomain}`,
-      )
-    );
-  });
-}
-
-function hasBlockedLink(content: string) {
-  return [...content.matchAll(LINK_PATTERN)].some(
-    (match) => {
-      const candidate = match[0].replace(
-        /[.,!?;:]+$/,
-        "",
-      );
-
-      try {
-        return !isAllowedDomain(
-          new URL(candidate).hostname,
-        );
-      } catch {
-        return true;
-      }
-    },
-  );
-}
-
 async function handleLink(message: Message) {
   if (
     !message.guild ||
@@ -84,14 +85,14 @@ async function handleLink(message: Message) {
     return;
   }
 
+  const language = await getGuildTextLanguage(message.guild.id);
   const botMember =
     message.guild.members.me ??
     (await message.guild.members.fetchMe());
 
-  const guildChannel =
-    message.guild.channels.cache.get(
-      message.channel.id,
-    );
+  const guildChannel = message.guild.channels.cache.get(
+    message.channel.id,
+  );
 
   if (
     guildChannel &&
@@ -110,32 +111,26 @@ async function handleLink(message: Message) {
     message.guild,
     message.author.toString(),
     "Anti-Link",
-    "🗑️ حذف الرسالة",
-    "إرسال رابط غير مسموح به",
+    language === "ar" ? "🗑️ حذف الرسالة" : "🗑️ Message Deleted",
+    language === "ar"
+      ? "إرسال رابط غير مسموح به"
+      : "Posting a disallowed link",
     message.channel.toString(),
   );
 
-  if (!message.channel.isSendable()) {
-    return;
-  }
+  if (!message.channel.isSendable()) return;
 
   await message.channel.send({
-    embeds: [linkEmbed(message)],
+    embeds: [await createLinkEmbed(message)],
   });
 }
 
 export function registerAntiLink(client: Client) {
-  client.on(
-    Events.MessageCreate,
-    async (message) => {
-      try {
-        await handleLink(message);
-      } catch (error) {
-        console.error(
-          "Anti-link system error:",
-          error,
-        );
-      }
-    },
-  );
+  client.on(Events.MessageCreate, async (message) => {
+    try {
+      await handleLink(message);
+    } catch (error) {
+      console.error("Anti-link system error:", error);
+    }
+  });
 }
