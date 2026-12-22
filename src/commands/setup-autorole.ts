@@ -1,5 +1,5 @@
+
 import {
-  PermissionFlagsBits,
   RoleSelectMenuBuilder,
   ActionRowBuilder,
   SlashCommandBuilder,
@@ -12,10 +12,7 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 export const setupAutoRoleCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("autorole")
-    .setDescription("Set the automatic role for new members.")
-    .setDefaultMemberPermissions(
-      PermissionFlagsBits.Administrator.toString(),
-    ),
+    .setDescription("Set the automatic role for new members."),
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guild) {
@@ -23,7 +20,6 @@ export const setupAutoRoleCommand: BotCommand = {
         content: "❌ الأمر ده لازم يتستخدم داخل السيرفر.",
         ephemeral: true,
       });
-
       return;
     }
 
@@ -32,16 +28,13 @@ export const setupAutoRoleCommand: BotCommand = {
         content: "❌ مش قادر أحدد العضو.",
         ephemeral: true,
       });
-
       return;
     }
-
-    const member = interaction.member;
 
     if (
       !hasBotPermission(
         interaction.guild.id,
-        member,
+        interaction.member,
         "roles.autorole",
       )
     ) {
@@ -50,7 +43,6 @@ export const setupAutoRoleCommand: BotCommand = {
           "❌ مش مسموح لك تستخدم Permission **Auto Role**.",
         ephemeral: true,
       });
-
       return;
     }
 
