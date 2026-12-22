@@ -1,3 +1,4 @@
+
 import {
   EmbedBuilder,
   Events,
@@ -12,75 +13,39 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { sendRoleLog } from "../logs/index.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
 
 const ROLE_COMMAND = ".رول";
 const UNROLE_COMMAND = ".انرول";
 
-function findRole(
-  message: Message,
-  roleInput: string,
-): Role | null {
-  if (!message.guild) {
-    return null;
-  }
+function findRole(message: Message, roleInput: string): Role | null {
+  if (!message.guild) return null;
 
   const input = roleInput.trim();
+  const roleById = message.guild.roles.cache.get(input);
+  if (roleById) return roleById;
 
-  const roleById =
-    message.guild.roles.cache.get(input);
-
-  if (roleById) {
-    return roleById;
+  const mention = input.match(/^<@&(\d+)>$/);
+  if (mention) {
+    const role = message.guild.roles.cache.get(mention[1]);
+    if (role) return role;
   }
 
-  const roleMentionMatch =
-    input.match(/^<@&(\d+)>$/);
-
-  if (roleMentionMatch) {
-    const roleByMention =
-      message.guild.roles.cache.get(
-        roleMentionMatch[1],
-      );
-
-    if (roleByMention) {
-      return roleByMention;
-    }
-  }
-
-  const roleByName =
-    message.guild.roles.cache.find(
-      (role) =>
-        role.name.toLowerCase() ===
-        input.toLowerCase(),
-    );
-
-  return roleByName ?? null;
+  return message.guild.roles.cache.find(
+    (role) => role.name.toLowerCase() === input.toLowerCase(),
+  ) ?? null;
 }
 
-function getTargetMember(
-  message: Message,
-): GuildMember | null {
-  if (!message.guild) {
-    return null;
-  }
+function getTargetMember(message: Message): GuildMember | null {
+  if (!message.guild) return null;
 
-  const mentionedMember =
-    message.mentions.members?.first();
-
-  if (mentionedMember) {
-    return mentionedMember;
-  }
+  const mentioned = message.mentions.members?.first();
+  if (mentioned) return mentioned;
 
   if (message.reference?.messageId) {
-    const repliedUser =
-      message.mentions.repliedUser;
-
+    const repliedUser = message.mentions.repliedUser;
     if (repliedUser) {
-      return (
-        message.guild.members.cache.get(
-          repliedUser.id,
-        ) ?? null
-      );
+      return message.guild.members.cache.get(repliedUser.id) ?? null;
     }
   }
 
@@ -89,65 +54,49 @@ function getTargetMember(
 
 function getRoleInput(
   message: Message,
-  targetMember: GuildMember,
+  target: GuildMember,
   command: string,
 ): string | null {
-  let content = message.content
+  const content = message.content
     .slice(command.length)
-    .trim();
-
-  content = content
-    .replace(
-      new RegExp(
-        `<@!?${targetMember.id}>`,
-        "g",
-      ),
-      "",
-    )
+    .replace(new RegExp(`<@!?${target.id}>`, "g"), "")
     .trim();
 
   return content || null;
 }
 
-function buildRoleEmbed(
+async function buildRoleEmbed(
   guildId: string,
   template: "role-add" | "role-remove",
-  targetMember: GuildMember,
+  target: GuildMember,
   role: Role,
   moderator: GuildMember,
-): EmbedBuilder {
-  const isAdd =
-    template === "role-add";
+) {
+  const language = await getGuildTextLanguage(guildId);
+  const isAdd = template === "role-add";
 
   return applyEmbedStyle(
     guildId,
     template,
     new EmbedBuilder()
-      .setColor(
-        isAdd ? 0x57f287 : 0xed4245,
-      )
+      .setColor(isAdd ? 0x57f287 : 0xed4245)
       .setTitle(
-        isAdd
-          ? "🎭 تم إعطاء الرتبة"
-          : "🗑️ تم إزالة الرتبة",
+        language === "ar"
+          ? isAdd ? "🎭 تم إعطاء الرتبة" : "🗑️ تم إزالة الرتبة"
+          : isAdd ? "🎭 Role Added" : "🗑️ Role Removed",
       )
       .setDescription(
-        `👤 **العضو:** ${targetMember}\n` +
-        `🎭 **الرتبة:** ${role}\n` +
-        `🛡️ **بواسطة:** ${moderator}`,
+        language === "ar"
+          ? `👤 **العضو:** ${target}\n🎭 **الرتبة:** ${role}\n🛡️ **بواسطة:** ${moderator}`
+          : `👤 **Member:** ${target}\n🎭 **Role:** ${role}\n🛡️ **Moderator:** ${moderator}`,
       )
-      .setThumbnail(
-        targetMember.displayAvatarURL({
-          extension: "png",
-          size: 256,
-        }),
-      )
+      .setThumbnail(target.displayAvatarURL({ extension: "png", size: 256 }))
       .setTimestamp()
       .setFooter({
-        text: "Gamblias • Role System",
+        text: language === "ar" ? "نظام الرتب" : "Role System",
       }),
     {
-      member: targetMember.toString(),
+      member: target.toString(),
       moderator: moderator.toString(),
       role: role.toString(),
     },
@@ -159,294 +108,159 @@ async function handleRoleCommand(
   command: string,
   action: "add" | "remove",
 ) {
-  if (
-    message.author.bot ||
-    !message.guild ||
-    !message.member
-  ) {
+  if (message.author.bot || !message.guild || !message.member) return;
+
+  if (!message.content.toLowerCase().startsWith(command.toLowerCase())) {
     return;
   }
 
-  if (
-    !message.content
-      .toLowerCase()
-      .startsWith(command.toLowerCase())
-  ) {
+  const language = await getGuildTextLanguage(message.guild.id);
+  const isAdd = action === "add";
+  const permission = isAdd ? "roles.give" : "roles.remove";
+  const permissionName = isAdd ? "Give Role" : "Remove Role";
+
+  const fail = async (ar: string, en: string) => {
+    await message.reply({ content: language === "ar" ? ar : en });
+  };
+
+  if (!hasBotPermission(message.guild.id, message.member, permission)) {
+    await fail(
+      `❌ مش مسموح لك تستخدم Permission **${permissionName}**.`,
+      `❌ You are not allowed to use the **${permissionName}** permission.`,
+    );
     return;
   }
 
-  const permission =
-    action === "add"
-      ? "roles.give"
-      : "roles.remove";
-
-  const permissionName =
-    action === "add"
-      ? "Give Role"
-      : "Remove Role";
-
-  if (
-    !hasBotPermission(
-      message.guild.id,
-      message.member,
-      permission,
-    )
-  ) {
-    await message.reply({
-      content:
-        `❌ مش مسموح لك تستخدم Permission **${permissionName}**.`,
-    });
-
+  const target = getTargetMember(message);
+  if (!target) {
+    await fail(
+      "❌ لازم تعمل منشن للعضو أو تستخدم Reply على رسالته.\nمثال:\n`.رول @العضو admin`",
+      "❌ Mention a member or reply to their message.\nExample:\n`.رول @member admin`",
+    );
     return;
   }
 
-  const targetMember =
-    getTargetMember(message);
-
-  if (!targetMember) {
-    await message.reply({
-      content:
-        "❌ لازم تعمل **منشن للعضو** أو تستخدم الأمر **Reply** على رسالة العضو.\n\n" +
-        `مثال:\n\`${command} @العضو admin\`\n\n` +
-        `أو اعمل Reply على رسالة العضو واكتب:\n\`${command} admin\``,
-    });
-
-    return;
-  }
-
-  const roleInput = getRoleInput(
-    message,
-    targetMember,
-    command,
-  );
-
+  const roleInput = getRoleInput(message, target, command);
   if (!roleInput) {
-    await message.reply({
-      content:
-        `❌ اكتب اسم الرتبة أو الـID بتاعها.\n\n` +
-        `مثال:\n\`${command} @العضو admin\``,
-    });
-
+    await fail(
+      `❌ اكتب اسم الرتبة أو الـID.\nمثال: \`${command} @العضو admin\``,
+      `❌ Enter the role name or ID.\nExample: \`${command} @member admin\``,
+    );
     return;
   }
 
-  const role = findRole(
-    message,
-    roleInput,
-  );
-
+  const role = findRole(message, roleInput);
   if (!role) {
-    await message.reply({
-      content:
-        `❌ مش لاقي رتبة باسم أو ID **${roleInput}**.\n\n` +
-        "تأكد إنك كتبت اسم الرتبة أو الـID صح.",
-    });
-
+    await fail(
+      `❌ مش لاقي رتبة باسم أو ID **${roleInput}**.`,
+      `❌ Could not find a role named or identified by **${roleInput}**.`,
+    );
     return;
   }
 
   if (role.id === message.guild.id) {
-    await message.reply({
-      content:
-        "❌ مينفعش تستخدم رتبة @everyone.",
-    });
-
+    await fail("❌ مينفعش تستخدم رتبة @everyone.", "❌ You cannot use the @everyone role.");
     return;
   }
 
   if (role.managed) {
-    await message.reply({
-      content:
-        "❌ الرتبة دي Managed ومينفعش البوت يتعامل معاها.",
-    });
-
+    await fail("❌ الرتبة دي Managed ومينفعش البوت يتعامل معاها.", "❌ This is a managed role and cannot be assigned by the bot.");
     return;
   }
 
-  const botMember =
-    message.guild.members.me;
-
+  const botMember = message.guild.members.me;
   if (!botMember) {
-    await message.reply({
-      content:
-        "❌ مش قادر أحدد صلاحيات البوت.",
-    });
-
+    await fail("❌ مش قادر أحدد صلاحيات البوت.", "❌ Could not identify the bot's permissions.");
     return;
   }
 
-  if (
-    !botMember.permissions.has(
-      PermissionFlagsBits.ManageRoles,
-    )
-  ) {
-    await message.reply({
-      content:
-        "❌ البوت محتاج صلاحية **Manage Roles** عشان يقدر يتعامل مع الرتب.",
-    });
-
+  if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+    await fail("❌ البوت محتاج صلاحية **Manage Roles**.", "❌ The bot needs **Manage Roles** permission.");
     return;
   }
 
-  if (
-    role.position >=
-    botMember.roles.highest.position
-  ) {
-    await message.reply({
-      content:
-        "❌ مينفعش البوت يتعامل مع الرتبة دي لأنها أعلى من أو مساوية لأعلى رتبة عند البوت.",
-    });
-
+  if (role.position >= botMember.roles.highest.position) {
+    await fail(
+      "❌ الرتبة أعلى من أو مساوية لأعلى رتبة عند البوت.",
+      "❌ This role is higher than or equal to the bot's highest role.",
+    );
     return;
   }
 
   const channel = message.channel;
-
   if (!channel.isSendable()) {
-    await message.reply({
-      content:
-        "❌ مش قادر أبعت رسالة تأكيد في القناة دي.",
-    });
-
+    await fail("❌ مش قادر أبعت رسالة تأكيد في القناة دي.", "❌ Cannot send a confirmation in this channel.");
     return;
   }
 
-  if (action === "add") {
-    if (
-      targetMember.roles.cache.has(role.id)
-    ) {
-      await message.reply({
-        content:
-          `⚠️ ${targetMember} معاه رتبة ${role} بالفعل.`,
-      });
-
+  if (isAdd) {
+    if (target.roles.cache.has(role.id)) {
+      await fail(`⚠️ ${target} معاه رتبة ${role} بالفعل.`, `⚠️ ${target} already has ${role}.`);
       return;
     }
 
-    await targetMember.roles.add(role);
+    await target.roles.add(role);
+  } else {
+    if (!target.roles.cache.has(role.id)) {
+      await fail(`⚠️ ${target} مش معاه رتبة ${role} أصلًا.`, `⚠️ ${target} does not have ${role}.`);
+      return;
+    }
 
-    await sendRoleLog(
-      message.guild,
-      "تم إعطاء رتبة",
-      role.toString(),
-      targetMember.toString(),
-      message.member.toString(),
-    );
-
-    const embed = buildRoleEmbed(
-      message.guild.id,
-      "role-add",
-      targetMember,
-      role,
-      message.member,
-    );
-
-    const undoRow = createUndoRow({
-      kind: "role-add",
-      guildId: message.guild.id,
-      targetId: targetMember.id,
-      moderatorId: message.member.id,
-      roleId: role.id,
-    });
-
-    await channel.send({
-      embeds: [embed],
-      components: [undoRow],
-    });
-
-    return;
+    await target.roles.remove(role);
   }
-
-  if (
-    !targetMember.roles.cache.has(role.id)
-  ) {
-    await message.reply({
-      content:
-        `⚠️ ${targetMember} مش معاه رتبة ${role} أصلًا.`,
-    });
-
-    return;
-  }
-
-  await targetMember.roles.remove(role);
 
   await sendRoleLog(
     message.guild,
-    "تم إزالة رتبة",
+    language === "ar"
+      ? isAdd ? "تم إعطاء رتبة" : "تم إزالة رتبة"
+      : isAdd ? "Role added" : "Role removed",
     role.toString(),
-    targetMember.toString(),
+    target.toString(),
     message.member.toString(),
   );
 
-  const embed = buildRoleEmbed(
+  const embed = await buildRoleEmbed(
     message.guild.id,
-    "role-remove",
-    targetMember,
+    isAdd ? "role-add" : "role-remove",
+    target,
     role,
     message.member,
   );
 
   const undoRow = createUndoRow({
-    kind: "role-remove",
+    kind: isAdd ? "role-add" : "role-remove",
     guildId: message.guild.id,
-    targetId: targetMember.id,
+    targetId: target.id,
     moderatorId: message.member.id,
     roleId: role.id,
   });
 
-  await channel.send({
-    embeds: [embed],
-    components: [undoRow],
-  });
+  await channel.send({ embeds: [embed], components: [undoRow] });
 }
 
-export function registerRoleSystem(
-  client: Client,
-) {
-  client.on(
-    Events.MessageCreate,
-    async (message) => {
-      try {
-        if (
-          message.content
-            .toLowerCase()
-            .startsWith(ROLE_COMMAND.toLowerCase())
-        ) {
-          await handleRoleCommand(
-            message,
-            ROLE_COMMAND,
-            "add",
-          );
-
-          return;
-        }
-
-        if (
-          message.content
-            .toLowerCase()
-            .startsWith(UNROLE_COMMAND.toLowerCase())
-        ) {
-          await handleRoleCommand(
-            message,
-            UNROLE_COMMAND,
-            "remove",
-          );
-
-          return;
-        }
-      } catch (error) {
-        console.error(
-          "[RoleSystem] Error:",
-          error,
-        );
-
-        if (!message.replied) {
-          await message.reply({
-            content:
-              "❌ حصل خطأ أثناء تنفيذ أمر الرتبة.",
-          });
-        }
+export function registerRoleSystem(client: Client) {
+  client.on(Events.MessageCreate, async (message) => {
+    try {
+      if (message.content.toLowerCase().startsWith(ROLE_COMMAND.toLowerCase())) {
+        await handleRoleCommand(message, ROLE_COMMAND, "add");
+        return;
       }
-    },
-  );
+
+      if (message.content.toLowerCase().startsWith(UNROLE_COMMAND.toLowerCase())) {
+        await handleRoleCommand(message, UNROLE_COMMAND, "remove");
+      }
+    } catch (error) {
+      console.error("[RoleSystem] Error:", error);
+      if (!message.replied) {
+        const language = message.guild
+          ? await getGuildTextLanguage(message.guild.id)
+          : "en";
+        await message.reply({
+          content: language === "ar"
+            ? "❌ حصل خطأ أثناء تنفيذ أمر الرتبة."
+            : "❌ An error occurred while processing the role command.",
+        });
+      }
+    }
+  });
 }
