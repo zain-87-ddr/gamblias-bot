@@ -1,12 +1,19 @@
 import {
-  EmbedBuilder,
   ChannelType,
+  EmbedBuilder,
+  type EmbedField,
   type Guild,
   type GuildTextBasedChannel,
   type Message,
 } from "discord.js";
 
-const LOG_CATEGORY_NAME = "LOGS";
+import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
+
+const CATEGORY_NAMES = [
+  "SYSTEM LOGS",
+  "LOGS",
+  "GAMBLIAS LOGS",
+];
 
 const LOG_CHANNEL_NAMES = {
   ban: "ban",
@@ -23,74 +30,130 @@ const LOG_CHANNEL_NAMES = {
   role: "role",
 } as const;
 
+type BilingualText = {
+  ar: string;
+  en: string;
+};
+
+type LogField = {
+  name: BilingualText;
+  value: string;
+  inline?: boolean;
+};
+
+function text(
+  language: "ar" | "en",
+  value: BilingualText,
+): string {
+  return value[language];
+}
+
+function field(
+  language: "ar" | "en",
+  value: LogField,
+): EmbedField {
+  return {
+    name: text(language, value.name),
+    value: value.value.slice(0, 1024),
+    inline: value.inline ?? false,
+  };
+}
+
 async function getLogChannel(
   guild: Guild,
   channelName: string,
 ): Promise<GuildTextBasedChannel | null> {
   try {
-    const channels =
-      await guild.channels.fetch();
+    const channels = await guild.channels.fetch();
 
-    const category =
-      channels.find(
-        (channel) =>
-          channel?.type ===
-            ChannelType.GuildCategory &&
-          channel.name ===
-            LOG_CATEGORY_NAME,
-      );
+    const category = channels.find(
+      (channel) =>
+        channel?.type === ChannelType.GuildCategory &&
+        CATEGORY_NAMES.includes(channel.name),
+    );
 
     if (!category) {
       console.error(
-        `[Logs] Category "${LOG_CATEGORY_NAME}" not found in ${guild.name}`,
+        `[Logs] No log category found in guild ${guild.id}. Run /setup-log-system.`,
       );
-
       return null;
     }
 
-    const channel =
-      channels.find(
-        (channel) =>
-          channel?.type ===
-            ChannelType.GuildText &&
-          channel.name === channelName &&
-          channel.parentId === category.id,
-      );
+    const channel = channels.find(
+      (item) =>
+        item?.type === ChannelType.GuildText &&
+        item.name === channelName &&
+        item.parentId === category.id,
+    );
 
-    if (!channel) {
+    if (!channel || !channel.isTextBased() || !channel.isSendable()) {
       console.error(
-        `[Logs] Channel "${channelName}" not found inside "${LOG_CATEGORY_NAME}"`,
+        `[Logs] Log channel "${channelName}" is missing or not sendable in guild ${guild.id}.`,
       );
-
-      return null;
-    }
-
-    if (!channel.isTextBased()) {
-      return null;
-    }
-
-    if (!channel.isSendable()) {
-      console.error(
-        `[Logs] Channel "${channelName}" is not sendable`,
-      );
-
       return null;
     }
 
     return channel as GuildTextBasedChannel;
   } catch (error) {
     console.error(
-      `[Logs] Failed to get log channel "${channelName}":`,
+      `[Logs] Failed to get "${channelName}" in guild ${guild.id}:`,
       error,
     );
-
     return null;
   }
 }
 
-/* =========================
-   Ban
-   ========================= */
+async function sendLog(
+  guild: Guild,
+  channelName: string,
+  color: number,
+  title: BilingualText,
+  fields: LogField[],
+): Promise<void> {
+  const channel = await getLogChannel(guild, channelName);
+  if (!channel) return;
+
+  const language = await getGuildLanguageOrDefault(guild.id);
+
+  const embed = new EmbedBuilder()
+    .setColor(color)
+    .setTitle(text(language, title))
+    .addFields(
+      fields.map((item) => field(language, item)),
+    )
+    .setFooter({
+      text: `${guild.name} System`,
+    })
+    .setTimestamp();
+
+  await channel.send({ embeds: [embed] });
+}
+
+const LABELS = {
+  member: { ar: "👤 العضو", en: "👤 Member" },
+  moderator: { ar: "🛡️ بواسطة", en: "🛡️ Moderator" },
+  id: { ar: "🆔 المعرّف", en: "🆔 ID" },
+  reason: { ar: "📝 السبب", en: "📝 Reason" },
+  duration: { ar: "⏳ المدة", en: "⏳ Duration" },
+  warnings: { ar: "🔢 التحذيرات", en: "🔢 Warnings" },
+  action: { ar: "⚡ الإجراء", en: "⚡ Action" },
+  details: { ar: "📝 التفاصيل", en: "📝 Details" },
+  channel: { ar: "📍 القناة", en: "📍 Channel" },
+  count: { ar: "👥 عدد الأعضاء", en: "👥 Member count" },
+  created: { ar: "📅 تاريخ إنشاء الحساب", en: "📅 Account created" },
+  ticket: { ar: "🎫 التذكرة", en: "🎫 Ticket" },
+  old: { ar: "📄 قبل التعديل", en: "📄 Before" },
+  new: { ar: "📝 بعد التعديل", en: "📝 After" },
+  messages: { ar: "🗑️ عدد الرسائل", en: "🗑️ Deleted messages" },
+  system: { ar: "🤖 النظام", en: "🤖 System" },
+  voice: { ar: "🎙️ القناة الصوتية", en: "🎙️ Voice channel" },
+  from: { ar: "📤 من", en: "📤 From" },
+  to: { ar: "📥 إلى", en: "📥 To" },
+  role: { ar: "🎭 الرتبة", en: "🎭 Role" },
+  nickname: { ar: "✏️ الاسم المستعار", en: "✏️ Nickname" },
+} satisfies Record<string, BilingualText>;
+
+/* Ban */
 
 export async function sendBanLog(
   guild: Guild,
@@ -100,48 +163,18 @@ export async function sendBanLog(
   moderatorMention: string,
   reason: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.ban,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle("🔨 تم حظر عضو")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: `${memberMention}\n${memberName}`,
-        inline: true,
-      },
-      {
-        name: "🛡️ بواسطة",
-        value: moderatorMention,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: false,
-      },
-      {
-        name: "📝 السبب",
-        value: reason.slice(0, 1024),
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.ban, 0xef4444, {
+    ar: "🔨 تم حظر عضو",
+    en: "🔨 Member Banned",
+  }, [
+    { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
+    { name: LABELS.moderator, value: moderatorMention, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\`` },
+    { name: LABELS.reason, value: reason },
+  ]);
 }
 
-/* =========================
-   Timeout
-   ========================= */
+/* Timeout */
 
 export async function sendTimeoutLog(
   guild: Guild,
@@ -152,53 +185,19 @@ export async function sendTimeoutLog(
   durationLabel: string,
   reason: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.timeout,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle("⏱️ تم إعطاء تايم أوت")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: `${memberMention}\n${memberName}`,
-        inline: true,
-      },
-      {
-        name: "🛡️ بواسطة",
-        value: moderatorMention,
-        inline: true,
-      },
-      {
-        name: "⏳ المدة",
-        value: durationLabel,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: false,
-      },
-      {
-        name: "📝 السبب",
-        value: reason.slice(0, 1024),
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.timeout, 0x5865f2, {
+    ar: "⏱️ تم إعطاء تايم أوت",
+    en: "⏱️ Member Timed Out",
+  }, [
+    { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
+    { name: LABELS.moderator, value: moderatorMention, inline: true },
+    { name: LABELS.duration, value: durationLabel, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\`` },
+    { name: LABELS.reason, value: reason },
+  ]);
 }
 
-/* =========================
-   Warn
-   ========================= */
+/* Warn */
 
 export async function sendWarnLog(
   guild: Guild,
@@ -209,48 +208,16 @@ export async function sendWarnLog(
   reason: string,
   warningCount: number,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.warn,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xf59e0b)
-    .setTitle("⚠️ تم تحذير عضو")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: `${memberMention}\n${memberName}`,
-        inline: true,
-      },
-      {
-        name: "🛡️ بواسطة",
-        value: moderatorMention,
-        inline: true,
-      },
-      {
-        name: "🔢 التحذيرات",
-        value: `${warningCount}/3`,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: false,
-      },
-      {
-        name: "📝 السبب",
-        value: reason.slice(0, 1024),
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.warn, 0xf59e0b, {
+    ar: "⚠️ تم تحذير عضو",
+    en: "⚠️ Member Warned",
+  }, [
+    { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
+    { name: LABELS.moderator, value: moderatorMention, inline: true },
+    { name: LABELS.warnings, value: `${warningCount}/3`, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\`` },
+    { name: LABELS.reason, value: reason },
+  ]);
 }
 
 export async function sendMaxWarningLog(
@@ -260,53 +227,26 @@ export async function sendMaxWarningLog(
   memberId: string,
   moderatorMention: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.warn,
-  );
+  const language = await getGuildLanguageOrDefault(guild.id);
 
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle("🚨 تم الوصول إلى الحد الأقصى للتحذيرات")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: `${memberMention}\n${memberName}`,
-        inline: true,
-      },
-      {
-        name: "🛡️ بواسطة",
-        value: moderatorMention,
-        inline: true,
-      },
-      {
-        name: "🔢 التحذيرات",
-        value: "3/3",
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: false,
-      },
-      {
-        name: "⏱️ الإجراء",
-        value: "كتم لمدة 30 دقيقة",
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.warn, 0xef4444, {
+    ar: "🚨 تم الوصول إلى الحد الأقصى للتحذيرات",
+    en: "🚨 Maximum Warnings Reached",
+  }, [
+    { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
+    { name: LABELS.moderator, value: moderatorMention, inline: true },
+    { name: LABELS.warnings, value: "3/3", inline: true },
+    { name: LABELS.id, value: `\`${memberId}\`` },
+    {
+      name: LABELS.action,
+      value: language === "ar"
+        ? "كتم لمدة 30 دقيقة"
+        : "Muted for 30 minutes",
+    },
+  ]);
 }
 
-/* =========================
-   Clear
-   ========================= */
+/* Clear */
 
 export async function sendClearLog(
   guild: Guild,
@@ -315,51 +255,27 @@ export async function sendClearLog(
   channelMention: string,
   targetMemberMention?: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.clear,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle("🧹 تم تنظيف المحادثة")
-    .addFields(
-      {
-        name: "🛡️ بواسطة",
-        value: moderatorMention,
-        inline: true,
-      },
-      {
-        name: "🗑️ عدد الرسائل",
-        value: `\`${deletedCount}\``,
-        inline: true,
-      },
-      {
-        name: "📍 القناة",
-        value: channelMention,
-        inline: true,
-      },
-    )
-    .setTimestamp();
+  const fields: LogField[] = [
+    { name: LABELS.moderator, value: moderatorMention, inline: true },
+    { name: LABELS.messages, value: `\`${deletedCount}\``, inline: true },
+    { name: LABELS.channel, value: channelMention, inline: true },
+  ];
 
   if (targetMemberMention) {
-    embed.addFields({
-      name: "👤 العضو",
+    fields.push({
+      name: LABELS.member,
       value: targetMemberMention,
       inline: true,
     });
   }
 
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.clear, 0x5865f2, {
+    ar: "🧹 تم تنظيف المحادثة",
+    en: "🧹 Messages Cleared",
+  }, fields);
 }
 
-/* =========================
-   AutoMod
-   ========================= */
+/* AutoMod */
 
 export async function sendAutoModLog(
   guild: Guild,
@@ -369,53 +285,19 @@ export async function sendAutoModLog(
   details: string,
   channelMention: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.automod,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x8b5cf6)
-    .setTitle("🤖 AutoMod — تم اتخاذ إجراء")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: memberMention,
-        inline: true,
-      },
-      {
-        name: "🛡️ النظام",
-        value: system,
-        inline: true,
-      },
-      {
-        name: "⚡ الإجراء",
-        value: action,
-        inline: true,
-      },
-      {
-        name: "📝 التفاصيل",
-        value: details.slice(0, 1024),
-        inline: false,
-      },
-      {
-        name: "📍 القناة",
-        value: channelMention,
-        inline: true,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.automod, 0x8b5cf6, {
+    ar: "🤖 AutoMod — تم اتخاذ إجراء",
+    en: "🤖 AutoMod — Action Taken",
+  }, [
+    { name: LABELS.member, value: memberMention, inline: true },
+    { name: LABELS.system, value: system, inline: true },
+    { name: LABELS.action, value: action, inline: true },
+    { name: LABELS.details, value: details },
+    { name: LABELS.channel, value: channelMention, inline: true },
+  ]);
 }
 
-/* =========================
-   Member
-   ========================= */
+/* Member */
 
 export async function sendMemberJoinLog(
   guild: Guild,
@@ -425,43 +307,18 @@ export async function sendMemberJoinLog(
   accountCreatedAt: Date,
   memberCount: number,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.member,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x22c55e)
-    .setTitle("🟢 انضم عضو جديد")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: `${memberMention}\n${memberName}`,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: true,
-      },
-      {
-        name: "📅 إنشاء الحساب",
-        value: `<t:${Math.floor(accountCreatedAt.getTime() / 1000)}:F>`,
-        inline: false,
-      },
-      {
-        name: "👥 عدد الأعضاء",
-        value: `\`${memberCount}\``,
-        inline: true,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.member, 0x22c55e, {
+    ar: "🟢 انضم عضو جديد",
+    en: "🟢 New Member Joined",
+  }, [
+    { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\``, inline: true },
+    {
+      name: LABELS.created,
+      value: `<t:${Math.floor(accountCreatedAt.getTime() / 1000)}:F>`,
+    },
+    { name: LABELS.count, value: `\`${memberCount}\``, inline: true },
+  ]);
 }
 
 export async function sendMemberLeaveLog(
@@ -470,89 +327,35 @@ export async function sendMemberLeaveLog(
   memberId: string,
   memberCount: number,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.member,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle("🔴 غادر عضو السيرفر")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: memberName,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: true,
-      },
-      {
-        name: "👥 عدد الأعضاء",
-        value: `\`${memberCount}\``,
-        inline: true,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.member, 0xef4444, {
+    ar: "🔴 غادر عضو السيرفر",
+    en: "🔴 Member Left",
+  }, [
+    { name: LABELS.member, value: memberName, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\``, inline: true },
+    { name: LABELS.count, value: `\`${memberCount}\``, inline: true },
+  ]);
 }
 
-/* =========================
-   Message
-   ========================= */
+/* Message */
 
 export async function sendMessageDeleteLog(
   guild: Guild,
   message: Message,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.message,
-  );
+  const language = await getGuildLanguageOrDefault(guild.id);
+  const content = message.content.trim() ||
+    (language === "ar" ? "لا يوجد محتوى نصي" : "No text content");
 
-  if (!channel) return;
-
-  const content =
-    message.content.trim() ||
-    "لا يوجد محتوى نصي";
-
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle("🗑️ تم حذف رسالة")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: `${message.author.toString()}\n${message.author.username}`,
-        inline: true,
-      },
-      {
-        name: "📍 القناة",
-        value: message.channel.toString(),
-        inline: true,
-      },
-      {
-        name: "🆔 Message ID",
-        value: `\`${message.id}\``,
-        inline: false,
-      },
-      {
-        name: "💬 محتوى الرسالة",
-        value: content.slice(0, 1024),
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.message, 0xef4444, {
+    ar: "🗑️ تم حذف رسالة",
+    en: "🗑️ Message Deleted",
+  }, [
+    { name: LABELS.member, value: `${message.author}\n${message.author.username}`, inline: true },
+    { name: LABELS.channel, value: message.channel.toString(), inline: true },
+    { name: { ar: "🆔 معرّف الرسالة", en: "🆔 Message ID" }, value: `\`${message.id}\`` },
+    { name: { ar: "💬 محتوى الرسالة", en: "💬 Message Content" }, value: content },
+  ]);
 }
 
 export async function sendMessageEditLog(
@@ -560,61 +363,22 @@ export async function sendMessageEditLog(
   oldMessage: Message,
   newMessage: Message,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.message,
-  );
+  const language = await getGuildLanguageOrDefault(guild.id);
+  const fallback = language === "ar" ? "لا يوجد محتوى نصي" : "No text content";
 
-  if (!channel) return;
-
-  const oldContent =
-    oldMessage.content.trim() ||
-    "لا يوجد محتوى نصي";
-
-  const newContent =
-    newMessage.content.trim() ||
-    "لا يوجد محتوى نصي";
-
-  const embed = new EmbedBuilder()
-    .setColor(0xf59e0b)
-    .setTitle("✏️ تم تعديل رسالة")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: `${newMessage.author.toString()}\n${newMessage.author.username}`,
-        inline: true,
-      },
-      {
-        name: "📍 القناة",
-        value: newMessage.channel.toString(),
-        inline: true,
-      },
-      {
-        name: "🆔 Message ID",
-        value: `\`${newMessage.id}\``,
-        inline: false,
-      },
-      {
-        name: "📄 قبل التعديل",
-        value: oldContent.slice(0, 1024),
-        inline: false,
-      },
-      {
-        name: "📝 بعد التعديل",
-        value: newContent.slice(0, 1024),
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.message, 0xf59e0b, {
+    ar: "✏️ تم تعديل رسالة",
+    en: "✏️ Message Edited",
+  }, [
+    { name: LABELS.member, value: `${newMessage.author}\n${newMessage.author.username}`, inline: true },
+    { name: LABELS.channel, value: newMessage.channel.toString(), inline: true },
+    { name: { ar: "🆔 معرّف الرسالة", en: "🆔 Message ID" }, value: `\`${newMessage.id}\`` },
+    { name: LABELS.old, value: oldMessage.content.trim() || fallback },
+    { name: LABELS.new, value: newMessage.content.trim() || fallback },
+  ]);
 }
 
-/* =========================
-   VC
-   ========================= */
+/* Voice */
 
 export async function sendVoiceJoinLog(
   guild: Guild,
@@ -622,38 +386,14 @@ export async function sendVoiceJoinLog(
   memberId: string,
   channelName: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.voice,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x22c55e)
-    .setTitle("🟢 دخل Voice")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: memberMention,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: true,
-      },
-      {
-        name: "🎙️ القناة",
-        value: channelName,
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.voice, 0x22c55e, {
+    ar: "🟢 دخل عضو إلى Voice",
+    en: "🟢 Member Joined Voice",
+  }, [
+    { name: LABELS.member, value: memberMention, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\``, inline: true },
+    { name: LABELS.voice, value: channelName },
+  ]);
 }
 
 export async function sendVoiceLeaveLog(
@@ -662,38 +402,14 @@ export async function sendVoiceLeaveLog(
   memberId: string,
   channelName: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.voice,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle("🔴 خرج من Voice")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: memberMention,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: true,
-      },
-      {
-        name: "🎙️ القناة",
-        value: channelName,
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.voice, 0xef4444, {
+    ar: "🔴 خرج عضو من Voice",
+    en: "🔴 Member Left Voice",
+  }, [
+    { name: LABELS.member, value: memberMention, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\``, inline: true },
+    { name: LABELS.voice, value: channelName },
+  ]);
 }
 
 export async function sendVoiceMoveLog(
@@ -703,43 +419,15 @@ export async function sendVoiceMoveLog(
   oldChannelName: string,
   newChannelName: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.voice,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xf59e0b)
-    .setTitle("🔄 تم نقل عضو في Voice")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: memberMention,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: true,
-      },
-      {
-        name: "📤 من",
-        value: oldChannelName,
-        inline: true,
-      },
-      {
-        name: "📥 إلى",
-        value: newChannelName,
-        inline: true,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.voice, 0xf59e0b, {
+    ar: "🔄 تم نقل عضو في Voice",
+    en: "🔄 Member Moved in Voice",
+  }, [
+    { name: LABELS.member, value: memberMention, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\``, inline: true },
+    { name: LABELS.from, value: oldChannelName, inline: true },
+    { name: LABELS.to, value: newChannelName, inline: true },
+  ]);
 }
 
 export async function sendVoiceDisconnectLog(
@@ -748,43 +436,17 @@ export async function sendVoiceDisconnectLog(
   memberId: string,
   channelName: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.voice,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle("🔌 تم فصل العضو من Voice")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: memberMention,
-        inline: true,
-      },
-      {
-        name: "🆔 ID",
-        value: `\`${memberId}\``,
-        inline: true,
-      },
-      {
-        name: "🎙️ القناة",
-        value: channelName,
-        inline: false,
-      },
-    )
-    .setTimestamp();
-
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.voice, 0xef4444, {
+    ar: "🔌 تم فصل عضو من Voice",
+    en: "🔌 Member Disconnected from Voice",
+  }, [
+    { name: LABELS.member, value: memberMention, inline: true },
+    { name: LABELS.id, value: `\`${memberId}\``, inline: true },
+    { name: LABELS.voice, value: channelName },
+  ]);
 }
 
-/* =========================
-   Ticket
-   ========================= */
+/* Ticket */
 
 export async function sendTicketLog(
   guild: Guild,
@@ -794,55 +456,29 @@ export async function sendTicketLog(
   moderatorMention?: string,
   details?: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.ticket,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle(`🎫 ${action}`)
-    .addFields({
-      name: "🎫 التكت",
-      value: ticketChannel,
-      inline: true,
-    })
-    .setTimestamp();
+  const fields: LogField[] = [
+    { name: LABELS.ticket, value: ticketChannel, inline: true },
+  ];
 
   if (userMention) {
-    embed.addFields({
-      name: "👤 العضو",
-      value: userMention,
-      inline: true,
-    });
+    fields.push({ name: LABELS.member, value: userMention, inline: true });
   }
 
   if (moderatorMention) {
-    embed.addFields({
-      name: "🛡️ بواسطة",
-      value: moderatorMention,
-      inline: true,
-    });
+    fields.push({ name: LABELS.moderator, value: moderatorMention, inline: true });
   }
 
   if (details) {
-    embed.addFields({
-      name: "📝 التفاصيل",
-      value: details.slice(0, 1024),
-      inline: false,
-    });
+    fields.push({ name: LABELS.details, value: details });
   }
 
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.ticket, 0x5865f2, {
+    ar: `🎫 ${action}`,
+    en: `🎫 ${action}`,
+  }, fields);
 }
 
-/* =========================
-   Channel
-   ========================= */
+/* Channel */
 
 export async function sendChannelLog(
   guild: Guild,
@@ -852,55 +488,29 @@ export async function sendChannelLog(
   newValue?: string,
   moderatorMention?: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.channel,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle(`📢 ${action}`)
-    .addFields({
-      name: "📍 القناة",
-      value: channelMention,
-      inline: true,
-    })
-    .setTimestamp();
+  const fields: LogField[] = [
+    { name: LABELS.channel, value: channelMention, inline: true },
+  ];
 
   if (oldValue !== undefined) {
-    embed.addFields({
-      name: "📄 القديم",
-      value: oldValue.slice(0, 1024),
-      inline: true,
-    });
+    fields.push({ name: LABELS.old, value: oldValue });
   }
 
   if (newValue !== undefined) {
-    embed.addFields({
-      name: "📝 الجديد",
-      value: newValue.slice(0, 1024),
-      inline: true,
-    });
+    fields.push({ name: LABELS.new, value: newValue });
   }
 
   if (moderatorMention) {
-    embed.addFields({
-      name: "🛡️ بواسطة",
-      value: moderatorMention,
-      inline: false,
-    });
+    fields.push({ name: LABELS.moderator, value: moderatorMention });
   }
 
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.channel, 0x5865f2, {
+    ar: `📢 ${action}`,
+    en: `📢 ${action}`,
+  }, fields);
 }
 
-/* =========================
-   Nickname
-   ========================= */
+/* Nickname */
 
 export async function sendNicknameLog(
   guild: Guild,
@@ -909,51 +519,23 @@ export async function sendNicknameLog(
   newNickname: string,
   moderatorMention?: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.nickname,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle("✏️ تم تغيير Nickname")
-    .addFields(
-      {
-        name: "👤 العضو",
-        value: memberMention,
-        inline: true,
-      },
-      {
-        name: "📄 القديم",
-        value: oldNickname,
-        inline: true,
-      },
-      {
-        name: "📝 الجديد",
-        value: newNickname,
-        inline: true,
-      },
-    )
-    .setTimestamp();
+  const fields: LogField[] = [
+    { name: LABELS.member, value: memberMention, inline: true },
+    { name: LABELS.old, value: oldNickname, inline: true },
+    { name: LABELS.new, value: newNickname, inline: true },
+  ];
 
   if (moderatorMention) {
-    embed.addFields({
-      name: "🛡️ بواسطة",
-      value: moderatorMention,
-      inline: false,
-    });
+    fields.push({ name: LABELS.moderator, value: moderatorMention });
   }
 
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.nickname, 0x5865f2, {
+    ar: "✏️ تم تغيير الاسم المستعار",
+    en: "✏️ Nickname Changed",
+  }, fields);
 }
 
-/* =========================
-   Role
-   ========================= */
+/* Role */
 
 export async function sendRoleLog(
   guild: Guild,
@@ -964,56 +546,28 @@ export async function sendRoleLog(
   oldValue?: string,
   newValue?: string,
 ) {
-  const channel = await getLogChannel(
-    guild,
-    LOG_CHANNEL_NAMES.role,
-  );
-
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle(`🎭 ${action}`)
-    .addFields({
-      name: "🎭 الرول",
-      value: roleMention,
-      inline: true,
-    })
-    .setTimestamp();
+  const fields: LogField[] = [
+    { name: LABELS.role, value: roleMention, inline: true },
+  ];
 
   if (memberMention) {
-    embed.addFields({
-      name: "👤 العضو",
-      value: memberMention,
-      inline: true,
-    });
+    fields.push({ name: LABELS.member, value: memberMention, inline: true });
   }
 
   if (moderatorMention) {
-    embed.addFields({
-      name: "🛡️ بواسطة",
-      value: moderatorMention,
-      inline: true,
-    });
+    fields.push({ name: LABELS.moderator, value: moderatorMention, inline: true });
   }
 
   if (oldValue !== undefined) {
-    embed.addFields({
-      name: "📄 القديم",
-      value: oldValue.slice(0, 1024),
-      inline: true,
-    });
+    fields.push({ name: LABELS.old, value: oldValue, inline: true });
   }
 
   if (newValue !== undefined) {
-    embed.addFields({
-      name: "📝 الجديد",
-      value: newValue.slice(0, 1024),
-      inline: true,
-    });
+    fields.push({ name: LABELS.new, value: newValue, inline: true });
   }
 
-  await channel.send({
-    embeds: [embed],
-  });
+  await sendLog(guild, LOG_CHANNEL_NAMES.role, 0x5865f2, {
+    ar: `🎭 ${action}`,
+    en: `🎭 ${action}`,
+  }, fields);
 }
