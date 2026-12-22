@@ -2,6 +2,7 @@
 import type { BotCommand } from "../types/command.js";
 
 import { pingCommand } from "./ping.js";
+import { setupCommand } from "./setup.ts";
 import { setupLogSystemCommand } from "./setup-log-system.ts";
 import { setupTicketsCommand } from "./setup-tickets.ts";
 import { setupAutoRoleCommand } from "./setup-autorole.ts";
@@ -9,6 +10,7 @@ import { permissionsCommand } from "./permissions.ts";
 import { embedCommand } from "./embed.js";
 
 export const commands: BotCommand[] = [
+  setupCommand,
   pingCommand,
   setupLogSystemCommand,
   setupTicketsCommand,
