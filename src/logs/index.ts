@@ -1,7 +1,6 @@
 import {
   ChannelType,
   EmbedBuilder,
-  type EmbedField,
   type Guild,
   type GuildTextBasedChannel,
   type Message,
@@ -30,6 +29,8 @@ const LOG_CHANNEL_NAMES = {
   role: "role",
 } as const;
 
+type Language = "ar" | "en";
+
 type BilingualText = {
   ar: string;
   en: string;
@@ -41,17 +42,11 @@ type LogField = {
   inline?: boolean;
 };
 
-function text(
-  language: "ar" | "en",
-  value: BilingualText,
-): string {
+function text(language: Language, value: BilingualText): string {
   return value[language];
 }
 
-function field(
-  language: "ar" | "en",
-  value: LogField,
-): EmbedField {
+function field(language: Language, value: LogField) {
   return {
     name: text(language, value.name),
     value: value.value.slice(0, 1024),
@@ -86,7 +81,11 @@ async function getLogChannel(
         item.parentId === category.id,
     );
 
-    if (!channel || !channel.isTextBased() || !channel.isSendable()) {
+    if (
+      !channel ||
+      !channel.isTextBased() ||
+      !channel.isSendable()
+    ) {
       console.error(
         `[Logs] Log channel "${channelName}" is missing or not sendable in guild ${guild.id}.`,
       );
@@ -118,9 +117,7 @@ async function sendLog(
   const embed = new EmbedBuilder()
     .setColor(color)
     .setTitle(text(language, title))
-    .addFields(
-      fields.map((item) => field(language, item)),
-    )
+    .addFields(fields.map((item) => field(language, item)))
     .setFooter({
       text: `${guild.name} System`,
     })
@@ -150,10 +147,11 @@ const LABELS = {
   from: { ar: "📤 من", en: "📤 From" },
   to: { ar: "📥 إلى", en: "📥 To" },
   role: { ar: "🎭 الرتبة", en: "🎭 Role" },
-  nickname: { ar: "✏️ الاسم المستعار", en: "✏️ Nickname" },
 } satisfies Record<string, BilingualText>;
 
-/* Ban */
+/* =========================
+   Ban
+========================= */
 
 export async function sendBanLog(
   guild: Guild,
@@ -174,7 +172,9 @@ export async function sendBanLog(
   ]);
 }
 
-/* Timeout */
+/* =========================
+   Timeout
+========================= */
 
 export async function sendTimeoutLog(
   guild: Guild,
@@ -197,7 +197,9 @@ export async function sendTimeoutLog(
   ]);
 }
 
-/* Warn */
+/* =========================
+   Warn
+========================= */
 
 export async function sendWarnLog(
   guild: Guild,
@@ -246,7 +248,9 @@ export async function sendMaxWarningLog(
   ]);
 }
 
-/* Clear */
+/* =========================
+   Clear
+========================= */
 
 export async function sendClearLog(
   guild: Guild,
@@ -275,7 +279,9 @@ export async function sendClearLog(
   }, fields);
 }
 
-/* AutoMod */
+/* =========================
+   AutoMod
+========================= */
 
 export async function sendAutoModLog(
   guild: Guild,
@@ -297,7 +303,9 @@ export async function sendAutoModLog(
   ]);
 }
 
-/* Member */
+/* =========================
+   Member
+========================= */
 
 export async function sendMemberJoinLog(
   guild: Guild,
@@ -337,13 +345,16 @@ export async function sendMemberLeaveLog(
   ]);
 }
 
-/* Message */
+/* =========================
+   Message
+========================= */
 
 export async function sendMessageDeleteLog(
   guild: Guild,
   message: Message,
 ) {
   const language = await getGuildLanguageOrDefault(guild.id);
+
   const content = message.content.trim() ||
     (language === "ar" ? "لا يوجد محتوى نصي" : "No text content");
 
@@ -353,8 +364,14 @@ export async function sendMessageDeleteLog(
   }, [
     { name: LABELS.member, value: `${message.author}\n${message.author.username}`, inline: true },
     { name: LABELS.channel, value: message.channel.toString(), inline: true },
-    { name: { ar: "🆔 معرّف الرسالة", en: "🆔 Message ID" }, value: `\`${message.id}\`` },
-    { name: { ar: "💬 محتوى الرسالة", en: "💬 Message Content" }, value: content },
+    {
+      name: { ar: "🆔 معرّف الرسالة", en: "🆔 Message ID" },
+      value: `\`${message.id}\``,
+    },
+    {
+      name: { ar: "💬 محتوى الرسالة", en: "💬 Message Content" },
+      value: content,
+    },
   ]);
 }
 
@@ -364,7 +381,9 @@ export async function sendMessageEditLog(
   newMessage: Message,
 ) {
   const language = await getGuildLanguageOrDefault(guild.id);
-  const fallback = language === "ar" ? "لا يوجد محتوى نصي" : "No text content";
+  const fallback = language === "ar"
+    ? "لا يوجد محتوى نصي"
+    : "No text content";
 
   await sendLog(guild, LOG_CHANNEL_NAMES.message, 0xf59e0b, {
     ar: "✏️ تم تعديل رسالة",
@@ -372,13 +391,18 @@ export async function sendMessageEditLog(
   }, [
     { name: LABELS.member, value: `${newMessage.author}\n${newMessage.author.username}`, inline: true },
     { name: LABELS.channel, value: newMessage.channel.toString(), inline: true },
-    { name: { ar: "🆔 معرّف الرسالة", en: "🆔 Message ID" }, value: `\`${newMessage.id}\`` },
+    {
+      name: { ar: "🆔 معرّف الرسالة", en: "🆔 Message ID" },
+      value: `\`${newMessage.id}\``,
+    },
     { name: LABELS.old, value: oldMessage.content.trim() || fallback },
     { name: LABELS.new, value: newMessage.content.trim() || fallback },
   ]);
 }
 
-/* Voice */
+/* =========================
+   Voice
+========================= */
 
 export async function sendVoiceJoinLog(
   guild: Guild,
@@ -446,7 +470,9 @@ export async function sendVoiceDisconnectLog(
   ]);
 }
 
-/* Ticket */
+/* =========================
+   Ticket
+========================= */
 
 export async function sendTicketLog(
   guild: Guild,
@@ -461,15 +487,26 @@ export async function sendTicketLog(
   ];
 
   if (userMention) {
-    fields.push({ name: LABELS.member, value: userMention, inline: true });
+    fields.push({
+      name: LABELS.member,
+      value: userMention,
+      inline: true,
+    });
   }
 
   if (moderatorMention) {
-    fields.push({ name: LABELS.moderator, value: moderatorMention, inline: true });
+    fields.push({
+      name: LABELS.moderator,
+      value: moderatorMention,
+      inline: true,
+    });
   }
 
   if (details) {
-    fields.push({ name: LABELS.details, value: details });
+    fields.push({
+      name: LABELS.details,
+      value: details,
+    });
   }
 
   await sendLog(guild, LOG_CHANNEL_NAMES.ticket, 0x5865f2, {
@@ -478,7 +515,9 @@ export async function sendTicketLog(
   }, fields);
 }
 
-/* Channel */
+/* =========================
+   Channel
+========================= */
 
 export async function sendChannelLog(
   guild: Guild,
@@ -510,7 +549,9 @@ export async function sendChannelLog(
   }, fields);
 }
 
-/* Nickname */
+/* =========================
+   Nickname
+========================= */
 
 export async function sendNicknameLog(
   guild: Guild,
@@ -526,7 +567,10 @@ export async function sendNicknameLog(
   ];
 
   if (moderatorMention) {
-    fields.push({ name: LABELS.moderator, value: moderatorMention });
+    fields.push({
+      name: LABELS.moderator,
+      value: moderatorMention,
+    });
   }
 
   await sendLog(guild, LOG_CHANNEL_NAMES.nickname, 0x5865f2, {
@@ -535,7 +579,9 @@ export async function sendNicknameLog(
   }, fields);
 }
 
-/* Role */
+/* =========================
+   Role
+========================= */
 
 export async function sendRoleLog(
   guild: Guild,
@@ -551,19 +597,35 @@ export async function sendRoleLog(
   ];
 
   if (memberMention) {
-    fields.push({ name: LABELS.member, value: memberMention, inline: true });
+    fields.push({
+      name: LABELS.member,
+      value: memberMention,
+      inline: true,
+    });
   }
 
   if (moderatorMention) {
-    fields.push({ name: LABELS.moderator, value: moderatorMention, inline: true });
+    fields.push({
+      name: LABELS.moderator,
+      value: moderatorMention,
+      inline: true,
+    });
   }
 
   if (oldValue !== undefined) {
-    fields.push({ name: LABELS.old, value: oldValue, inline: true });
+    fields.push({
+      name: LABELS.old,
+      value: oldValue,
+      inline: true,
+    });
   }
 
   if (newValue !== undefined) {
-    fields.push({ name: LABELS.new, value: newValue, inline: true });
+    fields.push({
+      name: LABELS.new,
+      value: newValue,
+      inline: true,
+    });
   }
 
   await sendLog(guild, LOG_CHANNEL_NAMES.role, 0x5865f2, {
