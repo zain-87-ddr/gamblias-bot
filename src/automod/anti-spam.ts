@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   Events,
@@ -16,13 +15,22 @@ import {
 
 import { sendAutoModLog } from "../logs/index.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import { applyEmbedStyle } from "../embeds/store.ts";
 
 const SPAM_TIMEOUT_MS = 10 * 60 * 1000;
 
 async function spamEmbed(member: GuildMember) {
   const language = await getGuildTextLanguage(member.guild.id);
 
-  return new EmbedBuilder()
+  const reason =
+    language === "ar"
+      ? "إرسال رسائل بشكل متكرر"
+      : "Sending messages repeatedly";
+
+  const duration =
+    language === "ar" ? "10 دقائق" : "10 minutes";
+
+  const embed = new EmbedBuilder()
     .setColor(0xef4444)
     .setTitle(
       language === "ar"
@@ -42,15 +50,12 @@ async function spamEmbed(member: GuildMember) {
       },
       {
         name: language === "ar" ? "⏳ المدة" : "⏳ Duration",
-        value: language === "ar" ? "10 دقائق" : "10 minutes",
+        value: duration,
         inline: true,
       },
       {
         name: language === "ar" ? "📝 السبب" : "📝 Reason",
-        value:
-          language === "ar"
-            ? "إرسال رسائل بشكل متكرر"
-            : "Sending messages repeatedly",
+        value: reason,
         inline: false,
       },
     )
@@ -61,6 +66,19 @@ async function spamEmbed(member: GuildMember) {
       }),
     )
     .setTimestamp();
+
+  return applyEmbedStyle(
+    member.guild.id,
+    "automod",
+    embed,
+    {
+      member: member.toString(),
+      reason,
+      action: language === "ar" ? "تايم أوت" : "Timeout",
+      duration,
+      count: 1,
+    },
+  );
 }
 
 async function deleteSpamMessages(
