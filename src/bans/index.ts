@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   Events,
@@ -14,6 +13,11 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import {
+  localizeModerationEmbed,
+  localizeModerationText,
+} from "../i18n/moderation.ts";
 
 const USER_ID_PATTERN = /^\d{17,20}$/;
 
@@ -24,7 +28,12 @@ type BanTarget = {
 };
 
 async function reply(message: Message, content: string) {
-  await sendTemporaryReply(message, content);
+  const language = await getGuildTextLanguage(message.guild!.id);
+
+  await sendTemporaryReply(
+    message,
+    localizeModerationText(content, language),
+  );
 }
 
 function banEmbed(member: GuildMember, moderator: GuildMember, reason: string) {
@@ -53,7 +62,10 @@ function unbanEmbed(username: string, userId: string, moderator: GuildMember) {
 
 async function resolveBanTarget(message: Message, input: string): Promise<BanTarget> {
   const guild = message.guild;
-  if (!guild) return { target: null, reason: input };
+
+  if (!guild) {
+    return { target: null, reason: input };
+  }
 
   const mention = input.match(/^<@!?(\d+)>/);
 
@@ -72,6 +84,7 @@ async function resolveBanTarget(message: Message, input: string): Promise<BanTar
   if (message.reference?.messageId) {
     try {
       const referencedMessage = await message.fetchReference();
+
       return {
         target: await guild.members.fetch(referencedMessage.author.id),
         reason: input,
@@ -87,17 +100,22 @@ async function resolveBanTarget(message: Message, input: string): Promise<BanTar
 }
 
 async function handleBan(message: Message) {
-  if (!message.guild || !message.member || message.author.bot) return;
+  if (!message.guild || !message.member || message.author.bot) {
+    return;
+  }
 
   const remainder = await getLocalizedCommandRemainder(
     message.guild.id,
     message.content,
-    "بان",
     "ban",
   );
-  if (remainder === null) return;
+
+  if (remainder === null) {
+    return;
+  }
 
   const moderator = message.member;
+  const language = await getGuildTextLanguage(message.guild.id);
 
   if (!hasBotPermission(message.guild.id, moderator, "moderation.ban")) {
     await reply(message, "❌ مش مسموح لك تستخدم Permission **Ban**.");
@@ -137,6 +155,7 @@ async function handleBan(message: Message) {
   }
 
   const channel = message.channel;
+
   if (!channel.isSendable()) {
     await reply(message, "لا يمكن إرسال رسالة البان في هذه القناة.");
     return;
@@ -161,15 +180,18 @@ async function handleBan(message: Message) {
     reason,
   );
 
-  const embed = applyEmbedStyle(
-    message.guild.id,
-    "ban",
-    banEmbed(target, moderator, reason),
-    {
-      member: target.toString(),
-      moderator: moderator.toString(),
-      reason,
-    },
+  const embed = localizeModerationEmbed(
+    applyEmbedStyle(
+      message.guild.id,
+      "ban",
+      banEmbed(target, moderator, reason),
+      {
+        member: target.toString(),
+        moderator: moderator.toString(),
+        reason,
+      },
+    ),
+    language,
   );
 
   const undoRow = createUndoRow({
@@ -188,17 +210,22 @@ async function handleBan(message: Message) {
 }
 
 async function handleUnban(message: Message) {
-  if (!message.guild || !message.member || message.author.bot) return;
+  if (!message.guild || !message.member || message.author.bot) {
+    return;
+  }
 
   const remainder = await getLocalizedCommandRemainder(
     message.guild.id,
     message.content,
-    "انبان",
     "unban",
   );
-  if (remainder === null) return;
+
+  if (remainder === null) {
+    return;
+  }
 
   const moderator = message.member;
+  const language = await getGuildTextLanguage(message.guild.id);
 
   if (!hasBotPermission(message.guild.id, moderator, "moderation.unban")) {
     await reply(message, "❌ مش مسموح لك تستخدم Permission **Unban**.");
@@ -225,12 +252,14 @@ async function handleUnban(message: Message) {
   }
 
   const channel = message.channel;
+
   if (!channel.isSendable()) {
     await reply(message, "لا يمكن إرسال رسالة إلغاء البان في هذه القناة.");
     return;
   }
 
   let ban;
+
   try {
     ban = await message.guild.bans.fetch(userId);
   } catch {
@@ -240,14 +269,17 @@ async function handleUnban(message: Message) {
 
   await message.guild.bans.remove(userId, "إلغاء الحظر");
 
-  const embed = applyEmbedStyle(
-    message.guild.id,
-    "unban",
-    unbanEmbed(ban.user.username, userId, moderator),
-    {
-      member: `${ban.user.username} (${userId})`,
-      moderator: moderator.toString(),
-    },
+  const embed = localizeModerationEmbed(
+    applyEmbedStyle(
+      message.guild.id,
+      "unban",
+      unbanEmbed(ban.user.username, userId, moderator),
+      {
+        member: `${ban.user.username} (${userId})`,
+        moderator: moderator.toString(),
+      },
+    ),
+    language,
   );
 
   const undoRow = createUndoRow({
@@ -269,19 +301,19 @@ export function registerBanSystem(client: Client) {
     } catch (error) {
       console.error("Ban system error:", error);
 
-      if (!message.guild || message.author.bot) return;
+      if (!message.guild || message.author.bot) {
+        return;
+      }
 
       const banCommand = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        "بان",
         "ban",
       );
 
       const unbanCommand = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        "انبان",
         "unban",
       );
 
