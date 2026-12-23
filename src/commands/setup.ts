@@ -28,10 +28,7 @@ import {
 export const setupCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("setup")
-    .setDescription("Configure the server system and language.")
-    .setDescriptionLocalizations({
-      "ar": "إعداد النظام واختيار لغة السيرفر.",
-    }),
+    .setDescription("Configure the server system and language."),
 
   async execute(interaction) {
     if (!interaction.guild) {
