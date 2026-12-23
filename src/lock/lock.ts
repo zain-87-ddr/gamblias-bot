@@ -8,24 +8,37 @@ import {
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
 export function registerLockSystem(client: Client) {
   client.on("messageCreate", async (message) => {
     try {
-      if (message.author.bot) return;
-      if (!message.guild) return;
-      if (!message.channel.isTextBased()) return;
+      if (message.author.bot || !message.guild || !message.channel.isTextBased()) return;
+
+      const lockRemainder = await getLocalizedCommandRemainder(
+        message.guild.id,
+        message.content,
+        "قفل",
+        "lock",
+      );
+
+      const unlockRemainder = await getLocalizedCommandRemainder(
+        message.guild.id,
+        message.content,
+        "فتح",
+        "unlock",
+      );
+
+      const isLock = lockRemainder !== null;
+      const isUnlock = unlockRemainder !== null;
+
+      if (!isLock && !isUnlock) return;
 
       const language = await getGuildTextLanguage(message.guild.id);
       const t = (ar: string, en: string) => language === "ar" ? ar : en;
 
-      const content = message.content.trim();
-
-      if (content !== "قفل" && content !== "فتح") return;
-
       if (!message.member) return;
 
-      const isLock = content === "قفل";
       const permission = isLock ? "channels.lock" : "channels.unlock";
       const permissionName = isLock ? "Lock" : "Unlock";
 
@@ -126,7 +139,7 @@ export function registerLockSystem(client: Client) {
           )
           .setTimestamp()
           .setFooter({
-            text: t("نظام فتح القنوات", "Channel Unlock System"),
+            text: t("نظام فتح القنوات", "Channel Lock System"),
           }),
         {
           channel: channel.toString(),
