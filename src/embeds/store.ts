@@ -168,6 +168,168 @@ export function replaceEmbedVariables(
   );
 }
 
+/**
+ * Extract common template variables from an existing embed.
+ * This allows log templates to use their actual field values
+ * without every log function having to pass the same variables again.
+ */
+function inferEmbedVariables(
+  embed: import("discord.js").EmbedBuilder,
+): EmbedVariables {
+  const variables: EmbedVariables = {};
+
+  const fields = embed.data.fields ?? [];
+
+  for (const field of fields) {
+    const label = field.name
+      .replace(/[^\p{L}\p{N}]/gu, "")
+      .toLowerCase();
+
+    const value = field.value;
+
+    if (
+      label.includes("member") ||
+      label.includes("العضو")
+    ) {
+      variables.member ??= value;
+    }
+
+    if (
+      label.includes("moderator") ||
+      label.includes("بواسطة")
+    ) {
+      variables.moderator ??= value;
+    }
+
+    if (
+      label.includes("reason") ||
+      label.includes("السبب")
+    ) {
+      variables.reason ??= value;
+    }
+
+    if (
+      label.includes("duration") ||
+      label.includes("المدة")
+    ) {
+      variables.duration ??= value;
+    }
+
+    if (
+      label.includes("warning") ||
+      label.includes("التحذيرات")
+    ) {
+      variables.count ??= value;
+    }
+
+    if (
+      label.includes("membercount") ||
+      label.includes("عددالأعضاء")
+    ) {
+      variables.member_count ??= value;
+      variables.count ??= value;
+    }
+
+    if (
+      label.includes("deletedmessages") ||
+      label.includes("عددالرسائل")
+    ) {
+      variables.amount ??= value;
+    }
+
+    if (
+      label.includes("channel") ||
+      label.includes("القناة")
+    ) {
+      variables.channel ??= value;
+    }
+
+    if (
+      label.includes("ticket") ||
+      label.includes("التذكرة")
+    ) {
+      variables.ticket ??= value;
+    }
+
+    if (
+      label.includes("role") ||
+      label.includes("الرتبة")
+    ) {
+      variables.role ??= value;
+    }
+
+    if (
+      label.includes("action") ||
+      label.includes("الإجراء")
+    ) {
+      variables.action ??= value;
+    }
+
+    if (
+      label.includes("details") ||
+      label.includes("التفاصيل")
+    ) {
+      variables.details ??= value;
+      variables.content ??= value;
+    }
+
+    if (
+      label.includes("messagecontent") ||
+      label.includes("محتوىالرسالة")
+    ) {
+      variables.content ??= value;
+    }
+
+    if (
+      label.includes("before") ||
+      label.includes("قبلالتعديل")
+    ) {
+      variables.old_content ??= value;
+      variables.old_value ??= value;
+      variables.old_name ??= value;
+    }
+
+    if (
+      label.includes("after") ||
+      label.includes("بعدالتعديل")
+    ) {
+      variables.new_content ??= value;
+      variables.new_value ??= value;
+      variables.new_name ??= value;
+    }
+
+    if (
+      label.includes("voicechannel") ||
+      label.includes("القناةالصوتية")
+    ) {
+      variables.channel ??= value;
+    }
+
+    if (
+      label.includes("from") ||
+      label.includes("من")
+    ) {
+      variables.old_channel ??= value;
+    }
+
+    if (
+      label.includes("to") ||
+      label.includes("إلى")
+    ) {
+      variables.new_channel ??= value;
+    }
+  }
+
+  const title = embed.data.title;
+
+  if (title) {
+    variables.title ??= title;
+    variables.action ??= title;
+  }
+
+  return variables;
+}
+
 export function applyEmbedStyle(
   guildId: string,
   template: EmbedTemplate,
@@ -180,15 +342,26 @@ export function applyEmbedStyle(
     return embed;
   }
 
+  const resolvedVariables: EmbedVariables = {
+    ...inferEmbedVariables(embed),
+    ...variables,
+  };
+
   if (style.title !== undefined) {
     embed.setTitle(
-      replaceEmbedVariables(style.title, variables) || null,
+      replaceEmbedVariables(
+        style.title,
+        resolvedVariables,
+      ) || null,
     );
   }
 
   if (style.description !== undefined) {
     embed.setDescription(
-      replaceEmbedVariables(style.description, variables) || null,
+      replaceEmbedVariables(
+        style.description,
+        resolvedVariables,
+      ) || null,
     );
   }
 
@@ -196,9 +369,16 @@ export function applyEmbedStyle(
     embed.setAuthor(
       style.author.name
         ? {
-            name: replaceEmbedVariables(style.author.name, variables),
-            ...(style.author.url ? { url: style.author.url } : {}),
-            ...(style.author.iconURL ? { iconURL: style.author.iconURL } : {}),
+            name: replaceEmbedVariables(
+              style.author.name,
+              resolvedVariables,
+            ),
+            ...(style.author.url
+              ? { url: style.author.url }
+              : {}),
+            ...(style.author.iconURL
+              ? { iconURL: style.author.iconURL }
+              : {}),
           }
         : null,
     );
@@ -208,8 +388,13 @@ export function applyEmbedStyle(
     embed.setFooter(
       style.footer.text
         ? {
-            text: replaceEmbedVariables(style.footer.text, variables),
-            ...(style.footer.iconURL ? { iconURL: style.footer.iconURL } : {}),
+            text: replaceEmbedVariables(
+              style.footer.text,
+              resolvedVariables,
+            ),
+            ...(style.footer.iconURL
+              ? { iconURL: style.footer.iconURL }
+              : {}),
           }
         : null,
     );
@@ -230,8 +415,14 @@ export function applyEmbedStyle(
   if (style.fields !== undefined) {
     embed.setFields(
       ...style.fields.map((field) => ({
-        name: replaceEmbedVariables(field.name, variables),
-        value: replaceEmbedVariables(field.value, variables),
+        name: replaceEmbedVariables(
+          field.name,
+          resolvedVariables,
+        ),
+        value: replaceEmbedVariables(
+          field.value,
+          resolvedVariables,
+        ),
         inline: field.inline,
       })),
     );
