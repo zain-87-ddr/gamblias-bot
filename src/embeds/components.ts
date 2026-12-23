@@ -25,6 +25,14 @@ function normalizeButtonStyles(component: any): void {
     return;
   }
 
+  if (Array.isArray(component)) {
+    for (const child of component) {
+      normalizeButtonStyles(child);
+    }
+
+    return;
+  }
+
   if (
     component.type === BUTTON_TYPE &&
     typeof component.style === "number"
@@ -40,17 +48,30 @@ function normalizeButtonStyles(component: any): void {
     }
   }
 
-  if (Array.isArray(component)) {
-    for (const child of component) {
-      normalizeButtonStyles(child);
-    }
-
-    return;
-  }
-
+  /*
+   * معالجة المكونات الموجودة داخل Containers
+   * وAction Rows وأي مكون يحتوي على children.
+   */
   if (Array.isArray(component.components)) {
     for (const child of component.components) {
       normalizeButtonStyles(child);
+    }
+  }
+
+  /*
+   * بعض مكونات Components V2 تسمح بزر
+   * داخل Section Accessory بدل Action Row.
+   */
+  if (component.accessory) {
+    normalizeButtonStyles(component.accessory);
+  }
+
+  /*
+   * دعم المكونات التي تحتوي على أكثر من accessory.
+   */
+  if (Array.isArray(component.accessories)) {
+    for (const accessory of component.accessories) {
+      normalizeButtonStyles(accessory);
     }
   }
 }
