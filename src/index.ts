@@ -1,3 +1,4 @@
+
 import {
   Client,
   Events,
@@ -20,6 +21,7 @@ import { handleEmbedInteraction } from "./commands/embed.js";
 import { getBotConfig } from "./config.ts";
 import { installEmbedPolicy } from "./embeds/system.ts";
 import { registerSaySystem } from "./say/say.ts";
+import { registerTicketPanelFlow } from "./tickets/ticket-panel-flow.ts";
 
 import {
   sendMemberJoinLog,
@@ -66,6 +68,7 @@ const client = new Client({
 });
 
 installEmbedPolicy(client);
+registerTicketPanelFlow(client);
 
 client.once(Events.ClientReady, (readyClient) => {
   console.info(`Ready! Logged in as ${readyClient.user.tag}`);
