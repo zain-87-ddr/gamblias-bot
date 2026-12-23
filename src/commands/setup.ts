@@ -1,11 +1,14 @@
 import {
   ActionRowBuilder,
   ComponentType,
+  ContainerBuilder,
   EmbedBuilder,
+  MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
+  TextDisplayBuilder,
 } from "discord.js";
 
 import type { BotCommand } from "../types/command.js";
@@ -24,6 +27,28 @@ import {
   normalizeLanguage,
   t,
 } from "../i18n/index.ts";
+
+import {
+  applyEmbedStyle,
+} from "../embeds/store.ts";
+
+import {
+  renderEmbedContainer,
+} from "../embeds/render.ts";
+
+function createSetupStatus(
+  title: string,
+  description: string,
+  color: number,
+): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(color)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `## ${title}\n${description}`,
+      ),
+    );
+}
 
 export const setupCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -85,14 +110,21 @@ export const setupCommand: BotCommand = {
         : "",
     ].filter(Boolean).join("\n");
 
-    const embed = new EmbedBuilder()
-      .setColor(0x5865f2)
-      .setTitle(`⚙️ ${t(displayLanguage, "setup.title")}`)
-      .setDescription(description)
-      .setFooter({
-        text: getSystemName(guild.name),
-      })
-      .setTimestamp();
+    const embed = applyEmbedStyle(
+      guild.id,
+      "setup",
+      new EmbedBuilder()
+        .setColor(0x5865f2)
+        .setTitle(`⚙️ ${t(displayLanguage, "setup.title")}`)
+        .setDescription(description)
+        .setFooter({
+          text: getSystemName(guild.name),
+        })
+        .setTimestamp(),
+      {
+        server: guild.name,
+      },
+    );
 
     const languageMenu = new StringSelectMenuBuilder()
       .setCustomId("server_setup_language")
@@ -122,9 +154,11 @@ export const setupCommand: BotCommand = {
         .addComponents(languageMenu);
 
     await interaction.reply({
-      embeds: [embed],
-      components: [row],
-      ephemeral: true,
+      components: [
+        renderEmbedContainer(embed),
+        row,
+      ],
+      flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
     });
 
     const reply = await interaction.fetchReply();
@@ -171,9 +205,15 @@ export const setupCommand: BotCommand = {
         );
 
         await selectInteraction.update({
-          content: `✅ ${confirmation}`,
-          embeds: [],
-          components: [],
+          components: [
+            createSetupStatus(
+              selectedLanguage === "ar"
+                ? "تم إعداد السيرفر"
+                : "Server Setup Complete",
+              `✅ ${confirmation}`,
+              0x57f287,
+            ),
+          ],
         });
 
         collector.stop("saved");
@@ -184,9 +224,15 @@ export const setupCommand: BotCommand = {
         );
 
         await selectInteraction.update({
-          content: t(selectedLanguage, "setup.error"),
-          embeds: [],
-          components: [],
+          components: [
+            createSetupStatus(
+              selectedLanguage === "ar"
+                ? "حدث خطأ"
+                : "An Error Occurred",
+              t(selectedLanguage, "setup.error"),
+              0xed4245,
+            ),
+          ],
         });
 
         collector.stop("error");
@@ -200,9 +246,15 @@ export const setupCommand: BotCommand = {
 
       try {
         await interaction.editReply({
-          content: t(displayLanguage, "setup.timeout"),
-          embeds: [],
-          components: [],
+          components: [
+            createSetupStatus(
+              displayLanguage === "ar"
+                ? "انتهى وقت الإعداد"
+                : "Setup Timed Out",
+              t(displayLanguage, "setup.timeout"),
+              0xed4245,
+            ),
+          ],
         });
       } catch (error) {
         console.error(
