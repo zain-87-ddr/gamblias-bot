@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   type Guild,
@@ -7,6 +6,7 @@ import {
 
 import { getGuildTextLanguage } from "./i18n/runtime.ts";
 import { getWelcomeChannelId } from "./settings/guild-settings.ts";
+import { applyEmbedStyle } from "./embeds/store.ts";
 
 async function createWelcomeEmbed(
   guild: Guild,
@@ -23,7 +23,7 @@ async function createWelcomeEmbed(
       ? "غير متوفر"
       : "Not available";
 
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setColor(0x5865f2)
     .setTitle(
       language === "ar"
@@ -54,6 +54,20 @@ async function createWelcomeEmbed(
           : `🖼️ Member Avatar • ${member.user.username}`,
     })
     .setTimestamp();
+
+  return applyEmbedStyle(
+    guild.id,
+    "welcome",
+    embed,
+    {
+      member: member.toString(),
+      username: member.user.username,
+      server: guild.name,
+      count: guild.memberCount,
+      account_created: accountCreated,
+      joined_at: joinedAt,
+    },
+  );
 }
 
 export async function sendWelcomeMessage(
@@ -64,14 +78,17 @@ export async function sendWelcomeMessage(
     const language = await getGuildTextLanguage(guild.id);
     const channelId = await getWelcomeChannelId(guild.id);
 
-    // No welcome channel has been configured for this server.
     if (!channelId) {
       return;
     }
 
     const channel = await guild.channels.fetch(channelId);
 
-    if (!channel || !channel.isTextBased() || !channel.isSendable()) {
+    if (
+      !channel ||
+      !channel.isTextBased() ||
+      !channel.isSendable()
+    ) {
       console.error(
         `[Welcome] Configured channel ${channelId} is missing or cannot receive messages in ${guild.name}.`,
       );
