@@ -15,6 +15,7 @@ import {
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
 import {
   addWarning,
@@ -22,7 +23,6 @@ import {
   resetWarnings,
 } from "./store.ts";
 
-const WARNING_COMMAND = "ورن";
 const MAX_WARNINGS = 3;
 const TIMEOUT_DURATION_MS = 30 * 60 * 1000;
 
@@ -188,13 +188,14 @@ async function handleWarning(
     return;
   }
 
-  const content = message.content.trim();
+  const remainder = await getLocalizedCommandRemainder(
+    message.guild.id,
+    message.content,
+    "ورن",
+    "warn",
+  );
 
-  if (
-    content !== WARNING_COMMAND &&
-    !content.startsWith(`${WARNING_COMMAND} `) &&
-    !content.startsWith(`${WARNING_COMMAND}\n`)
-  ) {
+  if (remainder === null) {
     return;
   }
 
@@ -214,10 +215,6 @@ async function handleWarning(
 
     return;
   }
-
-  const remainder = content
-    .slice(WARNING_COMMAND.length)
-    .trim();
 
   const {
     target,
@@ -420,16 +417,20 @@ export function registerWarningSystem(
           error,
         );
 
-        if (
-          message.guild &&
-          message.content
-            .trim()
-            .startsWith(WARNING_COMMAND)
-        ) {
-          await reply(
-            message,
-            "حدث خطأ أثناء تنفيذ التحذير. يرجى المحاولة مرة أخرى.",
+        if (message.guild && message.member) {
+          const remainder = await getLocalizedCommandRemainder(
+            message.guild.id,
+            message.content,
+            "ورن",
+            "warn",
           );
+
+          if (remainder !== null) {
+            await reply(
+              message,
+              "حدث خطأ أثناء تنفيذ التحذير. يرجى المحاولة مرة أخرى.",
+            );
+          }
         }
       }
     },
