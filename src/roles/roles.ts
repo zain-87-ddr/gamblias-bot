@@ -1,3 +1,4 @@
+
 import {
   EmbedBuilder,
   Events,
@@ -20,9 +21,11 @@ function findRole(message: Message, roleInput: string): Role | null {
 
   const input = roleInput.trim();
   const roleById = message.guild.roles.cache.get(input);
+
   if (roleById) return roleById;
 
   const mention = input.match(/^<@&(\d+)>$/);
+
   if (mention) {
     const role = message.guild.roles.cache.get(mention[1]);
     if (role) return role;
@@ -41,6 +44,7 @@ function getTargetMember(message: Message): GuildMember | null {
 
   if (message.reference?.messageId) {
     const repliedUser = message.mentions.repliedUser;
+
     if (repliedUser) {
       return message.guild.members.cache.get(repliedUser.id) ?? null;
     }
@@ -49,7 +53,10 @@ function getTargetMember(message: Message): GuildMember | null {
   return null;
 }
 
-function getRoleInput(remainder: string, target: GuildMember): string | null {
+function getRoleInput(
+  remainder: string,
+  target: GuildMember,
+): string | null {
   const content = remainder
     .replace(new RegExp(`<@!?${target.id}>`, "g"), "")
     .trim();
@@ -74,15 +81,20 @@ async function buildRoleEmbed(
       .setColor(isAdd ? 0x57f287 : 0xed4245)
       .setTitle(
         language === "ar"
-          ? isAdd ? "🎭 تم إعطاء الرتبة" : "🗑️ تم إزالة الرتبة"
-          : isAdd ? "🎭 Role Added" : "🗑️ Role Removed",
+          ? isAdd ? "تم إعطاء الرتبة" : "تم إزالة الرتبة"
+          : isAdd ? "Role Added" : "Role Removed",
       )
       .setDescription(
         language === "ar"
-          ? `👤 **العضو:** ${target}\n🎭 **الرتبة:** ${role}\n🛡️ **بواسطة:** ${moderator}`
-          : `👤 **Member:** ${target}\n🎭 **Role:** ${role}\n🛡️ **Moderator:** ${moderator}`,
+          ? `**العضو:** ${target}\n**الرتبة:** ${role}\n**بواسطة:** ${moderator}`
+          : `**Member:** ${target}\n**Role:** ${role}\n**Moderator:** ${moderator}`,
       )
-      .setThumbnail(target.displayAvatarURL({ extension: "png", size: 256 }))
+      .setThumbnail(
+        target.displayAvatarURL({
+          extension: "png",
+          size: 256,
+        }),
+      )
       .setTimestamp()
       .setFooter({
         text: language === "ar" ? "نظام الرتب" : "Role System",
@@ -100,124 +112,160 @@ async function handleRoleCommand(
   remainder: string,
   action: "add" | "remove",
 ) {
-  if (message.author.bot || !message.guild || !message.member) return;
+  if (!message.guild || message.author.bot || !message.member) return;
 
-  const language = await getGuildTextLanguage(message.guild.id);
+  const guild = message.guild;
+  const language = await getGuildTextLanguage(guild.id);
   const isAdd = action === "add";
+
   const permission = isAdd ? "roles.give" : "roles.remove";
   const permissionName = isAdd ? "Give Role" : "Remove Role";
 
   const fail = async (ar: string, en: string) => {
-    await message.reply({ content: language === "ar" ? ar : en });
+    await message.reply({
+      content: language === "ar" ? ar : en,
+    });
   };
 
-  if (!hasBotPermission(message.guild.id, message.member, permission)) {
+  if (!hasBotPermission(guild.id, message.member, permission)) {
     await fail(
-      `❌ مش مسموح لك تستخدم Permission **${permissionName}**.`,
-      `❌ You are not allowed to use the **${permissionName}** permission.`,
+      `مش مسموح لك تستخدم Permission **${permissionName}**.`,
+      `You are not allowed to use the **${permissionName}** permission.`,
     );
     return;
   }
 
   const target = getTargetMember(message);
+
   if (!target) {
     await fail(
-      "❌ لازم تعمل منشن للعضو أو تستخدم Reply على رسالته.\nمثال:\n`.رول @العضو admin`",
-      "❌ Mention a member or reply to their message.\nExample:\n`.role @member admin`",
+      "لازم تعمل منشن للعضو أو تستخدم Reply على رسالته.\nمثال:\n`.رول @العضو admin`",
+      "Mention a member or reply to their message.\nExample:\n`.role @member admin`",
     );
     return;
   }
 
   const roleInput = getRoleInput(remainder, target);
+
   if (!roleInput) {
     await fail(
-      "❌ اكتب اسم الرتبة أو الـID.\nمثال: `.رول @العضو admin`",
-      "❌ Enter the role name or ID.\nExample: `.role @member admin`",
+      "اكتب اسم الرتبة أو الـID.\nمثال: `.رول @العضو admin`",
+      "Enter the role name or ID.\nExample: `.role @member admin`",
     );
     return;
   }
 
   const role = findRole(message, roleInput);
+
   if (!role) {
     await fail(
-      `❌ مش لاقي رتبة باسم أو ID **${roleInput}**.`,
-      `❌ Could not find a role named or identified by **${roleInput}**.`,
+      `مش لاقي رتبة باسم أو ID **${roleInput}**.`,
+      `Could not find a role named or identified by **${roleInput}**.`,
     );
     return;
   }
 
-  if (role.id === message.guild.id) {
-    await fail("❌ مينفعش تستخدم رتبة @everyone.", "❌ You cannot use the @everyone role.");
+  if (role.id === guild.id) {
+    await fail(
+      "مينفعش تستخدم رتبة @everyone.",
+      "You cannot use the @everyone role.",
+    );
     return;
   }
 
   if (role.managed) {
     await fail(
-      "❌ الرتبة دي Managed ومينفعش البوت يتعامل معاها.",
-      "❌ This is a managed role and cannot be assigned by the bot.",
+      "الرتبة دي Managed ومينفعش البوت يتعامل معاها.",
+      "This is a managed role and cannot be assigned by the bot.",
     );
     return;
   }
 
-  const botMember = message.guild.members.me;
+  const botMember = guild.members.me;
+
   if (!botMember) {
-    await fail("❌ مش قادر أحدد صلاحيات البوت.", "❌ Could not identify the bot's permissions.");
+    await fail(
+      "مش قادر أحدد صلاحيات البوت.",
+      "Could not identify the bot's permissions.",
+    );
     return;
   }
 
   if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
-    await fail("❌ البوت محتاج صلاحية **Manage Roles**.", "❌ The bot needs **Manage Roles** permission.");
+    await fail(
+      "البوت محتاج صلاحية **Manage Roles**.",
+      "The bot needs **Manage Roles** permission.",
+    );
     return;
   }
 
   if (role.position >= botMember.roles.highest.position) {
     await fail(
-      "❌ الرتبة أعلى من أو مساوية لأعلى رتبة عند البوت.",
-      "❌ This role is higher than or equal to the bot's highest role.",
+      "الرتبة أعلى من أو مساوية لأعلى رتبة عند البوت.",
+      "This role is higher than or equal to the bot's highest role.",
     );
     return;
   }
 
-  const channel = message.channel;
-  if (!channel.isSendable()) {
-    await fail("❌ مش قادر أبعت رسالة تأكيد في القناة دي.", "❌ Cannot send a confirmation in this channel.");
+  if (
+    target.id === guild.ownerId ||
+    target.roles.highest.position >= botMember.roles.highest.position
+  ) {
+    await fail(
+      "مينفعش البوت يعدل رتب العضو ده بسبب ترتيب رتبته.",
+      "The bot cannot manage this member because of their role hierarchy.",
+    );
     return;
   }
 
-  if (isAdd) {
-    if (target.roles.cache.has(role.id)) {
-      await fail(
-        `⚠️ ${target} معاه رتبة ${role} بالفعل.`,
-        `⚠️ ${target} already has ${role}.`,
-      );
-      return;
-    }
-
-    await target.roles.add(role);
-  } else {
-    if (!target.roles.cache.has(role.id)) {
-      await fail(
-        `⚠️ ${target} مش معاه رتبة ${role} أصلًا.`,
-        `⚠️ ${target} does not have ${role}.`,
-      );
-      return;
-    }
-
-    await target.roles.remove(role);
+  if (isAdd && target.roles.cache.has(role.id)) {
+    await fail(
+      `${target} معاه رتبة ${role} بالفعل.`,
+      `${target} already has ${role}.`,
+    );
+    return;
   }
 
-  await sendRoleLog(
-    message.guild,
-    language === "ar"
-      ? isAdd ? "تم إعطاء رتبة" : "تم إزالة رتبة"
-      : isAdd ? "Role added" : "Role removed",
-    role.toString(),
-    target.toString(),
-    message.member.toString(),
-  );
+  if (!isAdd && !target.roles.cache.has(role.id)) {
+    await fail(
+      `${target} مش معاه رتبة ${role} أصلًا.`,
+      `${target} does not have ${role}.`,
+    );
+    return;
+  }
+
+  try {
+    if (isAdd) {
+      await target.roles.add(role, `Role added by ${message.author.tag}`);
+    } else {
+      await target.roles.remove(role, `Role removed by ${message.author.tag}`);
+    }
+  } catch (error) {
+    console.error("[RoleSystem] Could not update member roles:", error);
+
+    await fail(
+      "فشل تعديل الرتبة. راجع صلاحيات البوت وترتيب الرتب.",
+      "Could not update the role. Check the bot's permissions and role hierarchy.",
+    );
+    return;
+  }
+
+  try {
+    await sendRoleLog(
+      guild,
+      language === "ar"
+        ? isAdd ? "تم إعطاء رتبة" : "تم إزالة رتبة"
+        : isAdd ? "Role added" : "Role removed",
+      role.toString(),
+      target.toString(),
+      message.member.toString(),
+    );
+  } catch (error) {
+    console.error("[RoleSystem] Could not send role log:", error);
+  }
 
   const embed = await buildRoleEmbed(
-    message.guild.id,
+    guild.id,
     isAdd ? "role-add" : "role-remove",
     target,
     role,
@@ -226,13 +274,16 @@ async function handleRoleCommand(
 
   const undoRow = createUndoRow({
     kind: isAdd ? "role-add" : "role-remove",
-    guildId: message.guild.id,
+    guildId: guild.id,
     targetId: target.id,
     moderatorId: message.member.id,
     roleId: role.id,
   });
 
-  await channel.send({ embeds: [embed], components: [undoRow] });
+  await message.channel.send({
+    embeds: [embed],
+    components: [undoRow],
+  });
 }
 
 export function registerRoleSystem(client: Client) {
@@ -243,8 +294,8 @@ export function registerRoleSystem(client: Client) {
       const addRemainder = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        ".رول",
-        ".role",
+        "رول",
+        "role",
       );
 
       if (addRemainder !== null) {
@@ -255,8 +306,8 @@ export function registerRoleSystem(client: Client) {
       const removeRemainder = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        ".انرول",
-        ".unrole",
+        "انرول",
+        "unrole",
       );
 
       if (removeRemainder !== null) {
@@ -267,11 +318,12 @@ export function registerRoleSystem(client: Client) {
 
       if (!message.replied && message.guild) {
         const language = await getGuildTextLanguage(message.guild.id);
+
         await message.reply({
           content: language === "ar"
-            ? "❌ حصل خطأ أثناء تنفيذ أمر الرتبة."
-            : "❌ An error occurred while processing the role command.",
-        });
+            ? "حصل خطأ أثناء تنفيذ أمر الرتبة."
+            : "An error occurred while processing the role command.",
+        }).catch(() => {});
       }
     }
   });
