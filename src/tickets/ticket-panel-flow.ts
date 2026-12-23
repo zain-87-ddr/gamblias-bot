@@ -1,4 +1,3 @@
-
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -34,6 +33,7 @@ import {
 } from "./ticket.ts";
 
 import { findOpenTicketByOwner } from "./ticket-store.ts";
+import { applyEmbedStyle } from "../embeds/store.ts";
 import type { GuildLanguage } from "../settings/guild-settings.ts";
 
 const LANGUAGE_BUTTON_AR = "ticket_panel_language_ar";
@@ -120,20 +120,36 @@ function createServiceMenu(
     .addComponents(menu);
 }
 
+function createConfiguredPanelEmbed(
+  guild: Guild,
+  settings: Awaited<ReturnType<typeof getTicketPanelSettings>>,
+) {
+  return applyEmbedStyle(
+    guild.id,
+    "ticket-panel",
+    new EmbedBuilder()
+      .setColor(settings.color)
+      .setTitle(settings.arabic.title)
+      .setDescription(settings.arabic.description)
+      .setFooter({
+        text: `${guild.name} System • ${settings.arabic.footer}`,
+      })
+      .setTimestamp(),
+    {
+      server: guild.name,
+    },
+  );
+}
+
 export async function sendConfiguredTicketPanel(
   channel: TextChannel,
 ) {
   const settings = await getTicketPanelSettings(channel.guild.id);
-  const content = settings.arabic;
 
-  const embed = new EmbedBuilder()
-    .setColor(settings.color)
-    .setTitle(content.title)
-    .setDescription(content.description)
-    .setFooter({
-      text: `${channel.guild.name} System • ${content.footer}`,
-    })
-    .setTimestamp();
+  const embed = createConfiguredPanelEmbed(
+    channel.guild,
+    settings,
+  );
 
   const message = await channel.send({
     embeds: [embed],
@@ -169,14 +185,10 @@ async function refreshConfiguredPanel(guild: Guild) {
 
   if (!message) return;
 
-  const embed = new EmbedBuilder()
-    .setColor(settings.color)
-    .setTitle(settings.arabic.title)
-    .setDescription(settings.arabic.description)
-    .setFooter({
-      text: `${guild.name} System • ${settings.arabic.footer}`,
-    })
-    .setTimestamp();
+  const embed = createConfiguredPanelEmbed(
+    guild,
+    settings,
+  );
 
   await message.edit({
     embeds: [embed],
