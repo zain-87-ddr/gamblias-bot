@@ -34,10 +34,7 @@ type ParsedDuration = {
   label: string;
 };
 
-async function reply(
-  message: Message,
-  content: string,
-) {
+async function reply(message: Message, content: string) {
   const language = await getGuildTextLanguage(message.guild!.id);
 
   await sendTemporaryReply(
@@ -93,18 +90,24 @@ function formatDuration(
 ) {
   if (unit === "m") {
     return language === "ar"
-      ? (value === 1 ? "دقيقة واحدة" : `${value} دقائق`)
+      ? value === 1
+        ? "دقيقة واحدة"
+        : `${value} دقائق`
       : `${value} ${value === 1 ? "minute" : "minutes"}`;
   }
 
   if (unit === "h") {
     return language === "ar"
-      ? (value === 1 ? "ساعة واحدة" : `${value} ساعات`)
+      ? value === 1
+        ? "ساعة واحدة"
+        : `${value} ساعات`
       : `${value} ${value === 1 ? "hour" : "hours"}`;
   }
 
   return language === "ar"
-    ? (value === 1 ? "يوم واحد" : `${value} أيام`)
+    ? value === 1
+      ? "يوم واحد"
+      : `${value} أيام`
     : `${value} ${value === 1 ? "day" : "days"}`;
 }
 
@@ -112,11 +115,8 @@ function parseDuration(
   input: string,
   language: GuildLanguage,
 ): ParsedDuration | null {
-  const firstToken =
-    input.split(/\s+/, 1)[0] ?? "";
-
-  const durationMatch =
-    firstToken.match(/^(\d+)([mhd])$/i);
+  const firstToken = input.split(/\s+/, 1)[0] ?? "";
+  const durationMatch = firstToken.match(/^(\d+)([mhd])$/i);
 
   if (!durationMatch) {
     if (/^\d+\D+$/i.test(firstToken)) {
@@ -131,11 +131,10 @@ function parseDuration(
 
   const value = Number(durationMatch[1]);
 
-  const unit =
-    durationMatch[2].toLowerCase() as
-      | "m"
-      | "h"
-      | "d";
+  const unit = durationMatch[2].toLowerCase() as
+    | "m"
+    | "h"
+    | "d";
 
   const multiplier =
     unit === "m"
@@ -178,12 +177,8 @@ async function resolveTarget(
   if (mention) {
     try {
       return {
-        target: await guild.members.fetch(
-          mention[1],
-        ),
-        reason: input
-          .slice(mention[0].length)
-          .trim(),
+        target: await guild.members.fetch(mention[1]),
+        reason: input.slice(mention[0].length).trim(),
       };
     } catch {
       await reply(
@@ -200,8 +195,7 @@ async function resolveTarget(
 
   if (message.reference?.messageId) {
     try {
-      const referencedMessage =
-        await message.fetchReference();
+      const referencedMessage = await message.fetchReference();
 
       return {
         target: await guild.members.fetch(
@@ -229,9 +223,7 @@ async function resolveTarget(
   };
 }
 
-async function handleTimeout(
-  message: Message,
-) {
+async function handleTimeout(message: Message) {
   if (
     !message.guild ||
     !message.member ||
@@ -272,10 +264,7 @@ async function handleTimeout(
     target,
     reason: targetInput,
     referencedMessage,
-  } = await resolveTarget(
-    message,
-    input,
-  );
+  } = await resolveTarget(message, input);
 
   if (!target) {
     await reply(
@@ -286,8 +275,7 @@ async function handleTimeout(
     return;
   }
 
-  const parsedDuration =
-    parseDuration(targetInput, language);
+  const parsedDuration = parseDuration(targetInput, language);
 
   if (!parsedDuration) {
     await reply(
@@ -332,6 +320,7 @@ async function handleTimeout(
 
   if (
     target.id === message.client.user?.id ||
+    target.permissions.has(PermissionFlagsBits.Administrator) ||
     !botMember.permissions.has(
       PermissionFlagsBits.ModerateMembers,
     ) ||
@@ -341,7 +330,7 @@ async function handleTimeout(
   ) {
     await reply(
       message,
-      "لا يستطيع البوت عمل تايم لهذا العضو بسبب الصلاحيات.",
+      "لا يستطيع البوت عمل تايم لهذا العضو بسبب الصلاحيات أو ترتيب الرتب.",
     );
 
     return;
@@ -358,21 +347,36 @@ async function handleTimeout(
     return;
   }
 
+  const previousTimeoutUntil =
+    target.communicationDisabledUntilTimestamp;
+
+  try {
+    await target.timeout(
+      parsedDuration.durationMs,
+      reasonInput.slice(0, 512),
+    );
+  } catch (error) {
+    const apiError = error as { code?: number };
+
+    if (apiError.code === 50013) {
+      await reply(
+        message,
+        "فشل التايم: البوت لا يملك الصلاحيات الكافية لهذا العضو. تأكد من صلاحية Moderate Members وترتيب الرتب، وتأكد أن العضو ليس لديه Administrator.",
+      );
+
+      return;
+    }
+
+    throw error;
+  }
+
   if (referencedMessage) {
     try {
       await referencedMessage.delete();
     } catch {
-      // Continue with the timeout if deletion fails.
+      // The timeout succeeded; message deletion is optional.
     }
   }
-
-  const previousTimeoutUntil =
-    target.communicationDisabledUntilTimestamp;
-
-  await target.timeout(
-    parsedDuration.durationMs,
-    reasonInput.slice(0, 512),
-  );
 
   await sendTimeoutLog(
     message.guild,
@@ -419,9 +423,7 @@ async function handleTimeout(
   });
 }
 
-export function registerTimeoutSystem(
-  client: Client,
-) {
+export function registerTimeoutSystem(client: Client) {
   client.on(
     Events.MessageCreate,
     async (message) => {
