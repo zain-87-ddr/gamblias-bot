@@ -1,4 +1,3 @@
-
 import {
   mkdir,
   readFile,
@@ -20,6 +19,7 @@ export type GuildLanguage = "ar" | "en";
 export type GuildSettings = {
   language?: GuildLanguage;
   welcomeChannelId?: string;
+  autoRoleRoleId?: string;
   setupCompletedAt?: number;
   updatedAt?: number;
 };
@@ -70,6 +70,7 @@ async function loadStore(): Promise<GuildSettingsStore> {
 
       const language = rawSettings.language;
       const welcomeChannelId = rawSettings.welcomeChannelId;
+      const autoRoleRoleId = rawSettings.autoRoleRoleId;
 
       if (
         language !== undefined &&
@@ -84,6 +85,9 @@ async function loadStore(): Promise<GuildSettingsStore> {
         ...(language === undefined ? {} : { language }),
         ...(typeof welcomeChannelId === "string"
           ? { welcomeChannelId }
+          : {}),
+        ...(typeof autoRoleRoleId === "string"
+          ? { autoRoleRoleId }
           : {}),
         ...(typeof rawSettings.setupCompletedAt === "number"
           ? { setupCompletedAt: rawSettings.setupCompletedAt }
@@ -196,6 +200,53 @@ export function setWelcomeChannelId(
       updatedAt: now,
     };
 
+    store[guildId] = updated;
+
+    return { ...updated };
+  });
+}
+
+export async function getAutoRoleRoleId(
+  guildId: string,
+): Promise<string | null> {
+  const settings = await getGuildSettings(guildId);
+
+  return settings.autoRoleRoleId ?? null;
+}
+
+export function setAutoRoleRoleId(
+  guildId: string,
+  roleId: string,
+): Promise<GuildSettings> {
+  return updateStore((store) => {
+    const now = Date.now();
+    const previous = store[guildId] ?? {};
+
+    const updated: GuildSettings = {
+      ...previous,
+      autoRoleRoleId: roleId,
+      updatedAt: now,
+    };
+
+    store[guildId] = updated;
+
+    return { ...updated };
+  });
+}
+
+export function removeAutoRoleRoleId(
+  guildId: string,
+): Promise<GuildSettings> {
+  return updateStore((store) => {
+    const now = Date.now();
+    const previous = store[guildId] ?? {};
+    const updated: GuildSettings = {
+      ...previous,
+      autoRoleRoleId: undefined,
+      updatedAt: now,
+    };
+
+    delete updated.autoRoleRoleId;
     store[guildId] = updated;
 
     return { ...updated };
