@@ -37,6 +37,7 @@ export const EMBED_TEMPLATES: EmbedTemplateOption[] = [
   { value: "log-role", en: "Role Logs", ar: "سجلات الرتب", placeholders: ["{role}", "{member}", "{moderator}", "{action}"] },
   { value: "ticket-panel", en: "Ticket Panel", ar: "لوحة التذاكر", placeholders: ["{server}"] },
   { value: "ticket-open", en: "Ticket Opened", ar: "فتح تذكرة", placeholders: ["{member}", "{ticket}", "{channel}"] },
+  { value: "ticket-services", en: "Ticket Services Menu", ar: "قائمة خدمات التذاكر", placeholders: ["{server}"] },
 ];
 
 export function getEmbedTemplate(
