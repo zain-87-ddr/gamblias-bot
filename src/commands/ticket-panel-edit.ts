@@ -1,20 +1,21 @@
 
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from "discord.js";
 
 import type { BotCommand } from "../types/command.js";
 
-import {
-  getTicketPanelSettings,
-} from "../tickets/ticket-panel-settings.ts";
-
 export const ticketPanelEditCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("ticket-panel-edit")
-    .setDescription("Open the ticket panel editor.")
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    .setDescription("Edit the ticket panel and its services.")
+    .setDefaultMemberPermissions(
+      PermissionFlagsBits.Administrator,
+    ),
 
   async execute(interaction) {
     if (!interaction.guild) {
@@ -25,18 +26,26 @@ export const ticketPanelEditCommand: BotCommand = {
       return;
     }
 
-    const settings = await getTicketPanelSettings(interaction.guild.id);
+    const row = new ActionRowBuilder<ButtonBuilder>()
+      .addComponents(
+        new ButtonBuilder()
+          .setCustomId("tpe:language:ar")
+          .setLabel("تعديل العربية")
+          .setStyle(ButtonStyle.Primary),
+        new ButtonBuilder()
+          .setCustomId("tpe:language:en")
+          .setLabel("Edit English")
+          .setStyle(ButtonStyle.Secondary),
+      );
 
     await interaction.reply({
       content: [
         "**Ticket Panel Editor**",
         "",
-        "Current saved configuration:",
-        `Arabic title: ${settings.arabic.title}`,
-        `English title: ${settings.english.title}`,
-        "",
-        "The editor controls will be connected in the next implementation batch.",
+        "اختار اللغة اللي عايز تعدّل إعداداتها.",
+        "Choose which language you want to edit.",
       ].join("\n"),
+      components: [row],
       ephemeral: true,
     });
   },
