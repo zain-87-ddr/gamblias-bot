@@ -1,3 +1,4 @@
+
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -18,8 +19,10 @@ import { applyEmbedStyle } from "../embeds/store.ts";
 import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
 
 import {
+  createTicketRecord,
+  findOpenTicketByOwner,
+  getTicketGuildConfig,
   getTicketLanguage as getStoredTicketLanguage,
-  setTicketLanguage,
 } from "./ticket-store.ts";
 
 import type { GuildLanguage } from "../settings/guild-settings.ts";
@@ -30,11 +33,7 @@ export const TICKET_TYPE_MENU = "ticket_type_menu";
 export const TICKET_CLAIM_BUTTON = "ticket_claim";
 export const TICKET_ADD_MEMBER_BUTTON = "ticket_add_member";
 export const TICKET_CLOSE_BUTTON = "ticket_close";
-
 export const TICKET_ADD_MEMBER_MENU = "ticket_add_member_menu";
-
-const TICKET_CATEGORY_ID = "";
-const TICKET_STAFF_ROLE_ID = "";
 
 const TICKET_TYPES = {
   complaint: {
@@ -96,17 +95,24 @@ const TICKET_TYPES = {
 
 export type TicketType = keyof typeof TICKET_TYPES;
 
+export function isValidTicketType(
+  type: string,
+): type is TicketType {
+  return Object.prototype.hasOwnProperty.call(
+    TICKET_TYPES,
+    type,
+  );
+}
+
 export function getTicketTypeName(
   type: string,
   language: GuildLanguage,
 ): string {
-  if (!(type in TICKET_TYPES)) {
+  if (!isValidTicketType(type)) {
     return language === "ar" ? "تذكرة" : "Ticket";
   }
 
-  const ticketType = TICKET_TYPES[type as TicketType];
-
-  return ticketType[language].name;
+  return TICKET_TYPES[type][language].name;
 }
 
 function getPanelContent(language: GuildLanguage) {
@@ -114,47 +120,56 @@ function getPanelContent(language: GuildLanguage) {
     return {
       title: "🎫 نظام التذاكر",
       description:
-        "قبل ما تفتح تذكرة، اختار النوع المناسب لمشكلتك عشان نقدر نساعدك بشكل أسرع.\n\n" +
-        "### 📢 شكوى\n" +
-        "لو عندك شكوى على عضو أو موقف حصل داخل السيرفر وتحتاج تدخل الإدارة.\n\n" +
-        "### 🛡️ تقديم إدارة\n" +
-        "لو حابب تقدم على رتبة إدارية أو تنضم لفريق الإدارة.\n\n" +
-        "### 💡 اقتراح\n" +
-        "عندك فكرة أو اقتراح لتطوير السيرفر أو إضافة حاجة جديدة؟ شاركنا بيها هنا.\n\n" +
-        "### 👩 توثيق بنات\n" +
-        "لو محتاجة توثيق حسابك كعضوة، افتحي تذكرة من النوع ده.\n\n" +
-        "### ❓ استفسار\n" +
-        "لو عندك أي سؤال أو محتاج تعرف حاجة بخصوص السيرفر، افتح تذكرة من النوع ده.\n\n" +
-        "> 🎫 اختار نوع التذكرة من الزر الموجود بالأسفل.\n" +
-        "> ⚠️ من فضلك افتح تذكرة واحدة فقط للموضوع الواحد.",
-      button: "اختيار نوع التذكرة",
-      footer: "نظام التذاكر",
+        "مرحبًا بك في نظام الدعم.\n" +
+        "اختار نوع التذكرة المناسب لطلبك، وفريق الإدارة هيساعدك.\n\n" +
+        "━━━━━━━━━━━━━━━━━━━━\n\n" +
+        "📢 **الشكاوى**\n" +
+        "للإبلاغ عن عضو أو موقف يحتاج تدخل الإدارة.\n\n" +
+        "🛡️ **التقديم للإدارة**\n" +
+        "للتقديم والانضمام إلى فريق الإدارة.\n\n" +
+        "💡 **الاقتراحات**\n" +
+        "لمشاركة أفكارك واقتراحاتك لتطوير السيرفر.\n\n" +
+        "👩 **توثيق البنات**\n" +
+        "لطلب توثيق الحساب كعضوة.\n\n" +
+        "❓ **الاستفسارات**\n" +
+        "لأي سؤال أو مساعدة بخصوص السيرفر.\n\n" +
+        "━━━━━━━━━━━━━━━━━━━━\n\n" +
+        "🎫 اضغط على الزر بالأسفل للبدء.\n" +
+        "⚠️ من فضلك افتح تذكرة واحدة فقط لكل موضوع.",
+      button: "فتح تذكرة",
+      footer: "نظام الدعم",
     };
   }
 
   return {
-    title: "🎫 Ticket System",
+    title: "🎫 Support Center",
     description:
-      "Choose the ticket type that best matches your request so our team can help you efficiently.\n\n" +
-      "### 📢 Complaint\n" +
+      "Welcome to our support center.\n" +
+      "Choose the ticket type that best matches your request.\n\n" +
+      "━━━━━━━━━━━━━━━━━━━━\n\n" +
+      "📢 **Complaints**\n" +
       "Report a member or an incident that needs staff attention.\n\n" +
-      "### 🛡️ Staff Application\n" +
+      "🛡️ **Staff Applications**\n" +
       "Apply to join the server staff team.\n\n" +
-      "### 💡 Suggestion\n" +
-      "Share an idea to improve the server or add something new.\n\n" +
-      "### 👩 Girls Verification\n" +
-      "Open a ticket for account verification.\n\n" +
-      "### ❓ Inquiry\n" +
-      "Ask any question about the server.\n\n" +
-      "> 🎫 Select a ticket type using the button below.\n" +
-      "> ⚠️ Please open only one ticket for each issue.",
-    button: "Choose Ticket Type",
-    footer: "Ticket System",
+      "💡 **Suggestions**\n" +
+      "Share ideas to improve the server.\n\n" +
+      "👩 **Girls Verification**\n" +
+      "Request account verification.\n\n" +
+      "❓ **Inquiries**\n" +
+      "Ask questions or request help regarding the server.\n\n" +
+      "━━━━━━━━━━━━━━━━━━━━\n\n" +
+      "🎫 Press the button below to get started.\n" +
+      "⚠️ Please open only one ticket per issue.",
+    button: "Open a Ticket",
+    footer: "Support System",
   };
 }
 
 export async function sendTicketPanel(channel: TextChannel) {
-  const language = await getGuildLanguageOrDefault(channel.guild.id);
+  const language = await getGuildLanguageOrDefault(
+    channel.guild.id,
+  );
+
   const content = getPanelContent(language);
 
   const embed = applyEmbedStyle(
@@ -165,8 +180,9 @@ export async function sendTicketPanel(channel: TextChannel) {
       .setTitle(content.title)
       .setDescription(content.description)
       .setFooter({
-        text: `${channel.guild.name} • ${content.footer}`,
-      }),
+        text: `${channel.guild.name} System • ${content.footer}`,
+      })
+      .setTimestamp(),
     {
       server: channel.guild.name,
     },
@@ -178,20 +194,22 @@ export async function sendTicketPanel(channel: TextChannel) {
     .setEmoji("🎫")
     .setStyle(ButtonStyle.Primary);
 
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button);
-
   await channel.send({
     embeds: [embed],
-    components: [row],
+    components: [
+      new ActionRowBuilder<ButtonBuilder>().addComponents(button),
+    ],
   });
 }
 
-export function createTicketTypeMenu(language: GuildLanguage) {
+export function createTicketTypeMenu(
+  language: GuildLanguage,
+) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(TICKET_TYPE_MENU)
     .setPlaceholder(
       language === "ar"
-        ? "🎫 اختر نوع التذكرة"
+        ? "🎫 اختار نوع التذكرة"
         : "🎫 Choose a ticket type",
     );
 
@@ -207,16 +225,17 @@ export function createTicketTypeMenu(language: GuildLanguage) {
     );
   }
 
-  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+  return new ActionRowBuilder<StringSelectMenuBuilder>()
+    .addComponents(menu);
 }
 
 export function createTicketLanguageMenu(
-  defaultLanguage: GuildLanguage,
+  language: GuildLanguage,
 ) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(TICKET_TYPE_MENU)
     .setPlaceholder(
-      defaultLanguage === "ar"
+      language === "ar"
         ? "🌐 اختار لغة التذكرة"
         : "🌐 Choose the ticket language",
     )
@@ -228,23 +247,27 @@ export function createTicketLanguageMenu(
         .setValue("language_ar"),
       new StringSelectMenuOptionBuilder()
         .setLabel("English")
-        .setDescription("Use English in this ticket")
+        .setDescription("Use English inside this ticket")
         .setEmoji("🇬🇧")
         .setValue("language_en"),
     );
 
-  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+  return new ActionRowBuilder<StringSelectMenuBuilder>()
+    .addComponents(menu);
 }
 
-export function createTicketButtons(language: GuildLanguage) {
+export function createTicketButtons(
+  language: GuildLanguage,
+  claimedBy?: string,
+) {
   const labels = language === "ar"
     ? {
-        claim: "استلام التذكرة",
+        claim: claimedBy ? "فك استلام التذكرة" : "استلام التذكرة",
         add: "إضافة عضو",
-        close: "قفل التذكرة",
+        close: "إغلاق التذكرة",
       }
     : {
-        claim: "Claim Ticket",
+        claim: claimedBy ? "Unclaim Ticket" : "Claim Ticket",
         add: "Add Member",
         close: "Close Ticket",
       };
@@ -252,7 +275,7 @@ export function createTicketButtons(language: GuildLanguage) {
   const claimButton = new ButtonBuilder()
     .setCustomId(TICKET_CLAIM_BUTTON)
     .setLabel(labels.claim)
-    .setEmoji("🙋")
+    .setEmoji(claimedBy ? "↩️" : "🙋")
     .setStyle(ButtonStyle.Primary);
 
   const addMemberButton = new ButtonBuilder()
@@ -274,18 +297,21 @@ export function createTicketButtons(language: GuildLanguage) {
   );
 }
 
-export function createAddMemberMenu(language: GuildLanguage) {
+export function createAddMemberMenu(
+  language: GuildLanguage,
+) {
   const menu = new UserSelectMenuBuilder()
     .setCustomId(TICKET_ADD_MEMBER_MENU)
     .setPlaceholder(
       language === "ar"
-        ? "👤 اختر العضو الذي تريد إضافته للتذكرة"
-        : "👤 Choose the member to add to this ticket",
+        ? "👤 اختار العضو اللي عايز تضيفه"
+        : "👤 Choose the member to add",
     )
     .setMinValues(1)
     .setMaxValues(1);
 
-  return new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(menu);
+  return new ActionRowBuilder<UserSelectMenuBuilder>()
+    .addComponents(menu);
 }
 
 export async function getChannelTicketLanguage(
@@ -293,13 +319,20 @@ export async function getChannelTicketLanguage(
   topic?: string | null,
   guildId?: string,
 ): Promise<GuildLanguage> {
-  const topicLanguage = topic?.match(/ticket-language:(ar|en)/)?.[1];
+  const topicLanguage = topic?.match(
+    /ticket-language:(ar|en)/,
+  )?.[1];
 
-  if (topicLanguage === "ar" || topicLanguage === "en") {
+  if (
+    topicLanguage === "ar" ||
+    topicLanguage === "en"
+  ) {
     return topicLanguage;
   }
 
-  const storedLanguage = await getStoredTicketLanguage(channelId);
+  const storedLanguage = await getStoredTicketLanguage(
+    channelId,
+  );
 
   if (storedLanguage) {
     return storedLanguage;
@@ -318,22 +351,44 @@ export async function createTicket(
   ticketType: string,
   language: GuildLanguage,
 ) {
-  const existingTicket = guild.channels.cache.find(
+  if (!isValidTicketType(ticketType)) {
+    throw new Error(`Invalid ticket type: ${ticketType}`);
+  }
+
+  const existingRecord = await findOpenTicketByOwner(
+    guild.id,
+    member.id,
+  );
+
+  if (existingRecord) {
+    const existingChannel = await guild.channels.fetch(
+      existingRecord.channelId,
+    ).catch(() => null);
+
+    if (existingChannel) {
+      return existingChannel;
+    }
+  }
+
+  // Backward compatibility with tickets created before persistent records.
+  const existingChannel = guild.channels.cache.find(
     (channel) =>
       channel.type === ChannelType.GuildText &&
       channel.topic?.includes(`ticket-owner:${member.id}`),
   );
 
-  if (existingTicket) {
-    return existingTicket;
+  if (existingChannel) {
+    return existingChannel;
   }
 
+  const config = await getTicketGuildConfig(guild.id);
   const typeName = getTicketTypeName(ticketType, language);
 
-  const channelName = `ticket-${member.user.username
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]/g, "")
-    .slice(0, 20) || member.id.slice(-6)}`;
+  const channelName =
+    `ticket-${member.user.username
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]/g, "")
+      .slice(0, 20) || member.id.slice(-6)}`;
 
   const botMember = guild.members.me;
 
@@ -352,6 +407,8 @@ export async function createTicket(
         PermissionFlagsBits.ViewChannel,
         PermissionFlagsBits.SendMessages,
         PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
       ],
     },
     {
@@ -362,25 +419,35 @@ export async function createTicket(
         PermissionFlagsBits.ReadMessageHistory,
         PermissionFlagsBits.ManageChannels,
         PermissionFlagsBits.ManageMessages,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
       ],
     },
   ];
 
-  if (TICKET_STAFF_ROLE_ID) {
-    permissionOverwrites.push({
-      id: TICKET_STAFF_ROLE_ID,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ReadMessageHistory,
-      ],
-    });
+  if (config.staffRoleId) {
+    const staffRole = await guild.roles.fetch(
+      config.staffRoleId,
+    ).catch(() => null);
+
+    if (staffRole) {
+      permissionOverwrites.push({
+        id: staffRole.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.AttachFiles,
+          PermissionFlagsBits.EmbedLinks,
+        ],
+      });
+    }
   }
 
   const channel = await guild.channels.create({
     name: channelName,
     type: ChannelType.GuildText,
-    parent: TICKET_CATEGORY_ID || undefined,
+    parent: config.categoryId || undefined,
     topic:
       `ticket-owner:${member.id} ` +
       `ticket-type:${ticketType} ` +
@@ -388,23 +455,42 @@ export async function createTicket(
     permissionOverwrites,
   });
 
-  await setTicketLanguage(channel.id, language);
+  try {
+    await createTicketRecord({
+      guildId: guild.id,
+      channelId: channel.id,
+      ownerId: member.id,
+      type: ticketType,
+      language,
+      status: "open",
+    });
+  } catch (error) {
+    await channel.delete(
+      "Ticket record could not be saved",
+    ).catch(() => null);
+
+    throw error;
+  }
 
   const description = language === "ar"
     ? `**👤 صاحب التذكرة:** ${member}\n` +
       `**📂 نوع التذكرة:** ${typeName}\n` +
       `**🌐 اللغة:** العربية\n\n` +
-      "اكتب مشكلتك أو طلبك بالتفصيل، وسيقوم أحد أفراد الإدارة بمساعدتك.\n\n" +
-      "🙋 يمكن لأحد أفراد الإدارة استلام التذكرة.\n" +
-      "➕ يمكن للإدارة إضافة عضو آخر للتذكرة عند الحاجة.\n" +
-      "🔒 يمكن للإدارة قفل التذكرة بعد انتهاء الموضوع."
+      "━━━━━━━━━━━━━━━━━━━━\n\n" +
+      "أهلًا بيك في تذكرتك.\n" +
+      "اكتب طلبك أو مشكلتك بالتفصيل، وفريق الإدارة هيتابع معاك.\n\n" +
+      "🙋 يقدر أحد أفراد الإدارة يستلم التذكرة.\n" +
+      "➕ تقدر تطلب إضافة عضو آخر عند الحاجة.\n" +
+      "🔒 استخدم زر الإغلاق لما يتم حل الموضوع."
     : `**👤 Ticket Owner:** ${member}\n` +
       `**📂 Ticket Type:** ${typeName}\n` +
       `**🌐 Language:** English\n\n` +
-      "Describe your issue or request in detail. A staff member will assist you.\n\n" +
+      "━━━━━━━━━━━━━━━━━━━━\n\n" +
+      "Welcome to your ticket.\n" +
+      "Describe your request or issue in detail and our staff team will assist you.\n\n" +
       "🙋 A staff member can claim this ticket.\n" +
-      "➕ Staff can add another member when needed.\n" +
-      "🔒 Staff can close the ticket when the issue is resolved.";
+      "➕ You can request another member to be added when needed.\n" +
+      "🔒 Use the close button when your issue is resolved.";
 
   const embed = applyEmbedStyle(
     guild.id,
@@ -419,6 +505,9 @@ export async function createTicket(
           size: 256,
         }),
       )
+      .setFooter({
+        text: `${guild.name} System`,
+      })
       .setTimestamp(),
     {
       member: member.toString(),
