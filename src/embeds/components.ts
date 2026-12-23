@@ -1,3 +1,4 @@
+
 const ACTION_ROW_TYPE = 1;
 const BUTTON_TYPE = 2;
 const CONTAINER_TYPE = 17;
@@ -48,27 +49,16 @@ function normalizeButtonStyles(component: any): void {
     }
   }
 
-  /*
-   * معالجة المكونات الموجودة داخل Containers
-   * وAction Rows وأي مكون يحتوي على children.
-   */
   if (Array.isArray(component.components)) {
     for (const child of component.components) {
       normalizeButtonStyles(child);
     }
   }
 
-  /*
-   * بعض مكونات Components V2 تسمح بزر
-   * داخل Section Accessory بدل Action Row.
-   */
   if (component.accessory) {
     normalizeButtonStyles(component.accessory);
   }
 
-  /*
-   * دعم المكونات التي تحتوي على أكثر من accessory.
-   */
   if (Array.isArray(component.accessories)) {
     for (const accessory of component.accessories) {
       normalizeButtonStyles(accessory);
@@ -106,6 +96,57 @@ function splitIntoContainers(
   return containers;
 }
 
+/**
+ * يقسم أي Container يتجاوز الحد المسموح،
+ * مع الحفاظ على خصائصه مثل اللون و spoiler.
+ */
+function splitExistingContainer(
+  container: any,
+): any[] {
+  if (!Array.isArray(container.components)) {
+    return [container];
+  }
+
+  if (
+    container.components.length <=
+    MAX_CONTAINER_CHILDREN
+  ) {
+    return [container];
+  }
+
+  const chunks: any[][] = [];
+
+  for (
+    let index = 0;
+    index < container.components.length;
+    index += MAX_CONTAINER_CHILDREN
+  ) {
+    chunks.push(
+      container.components.slice(
+        index,
+        index + MAX_CONTAINER_CHILDREN,
+      ),
+    );
+  }
+
+  return chunks.map((children) => ({
+    ...container,
+    components: children,
+  }));
+}
+
+function normalizeContainers(
+  components: any[],
+): any[] {
+  return components.flatMap((component) => {
+    if (component?.type !== CONTAINER_TYPE) {
+      return [component];
+    }
+
+    return splitExistingContainer(component);
+  });
+}
+
 export function mergeActionRowsIntoContainers(
   input: readonly unknown[],
 ): any[] {
@@ -123,10 +164,6 @@ export function mergeActionRowsIntoContainers(
     (component) =>
       component?.type === ACTION_ROW_TYPE,
   );
-
-  if (actionRows.length === 0) {
-    return serialized;
-  }
 
   const output = serialized.filter(
     (component) =>
@@ -147,10 +184,15 @@ export function mergeActionRowsIntoContainers(
   }
 
   /*
-   * لو مفيش Container موجود،
-   * نجمع المكونات المناسبة داخل Container جديد.
+   * لا يوجد Container:
+   * نجمع المكونات التي يسمح Discord بوضعها
+   * داخله، ثم نقسمها إلى Containers سليمة.
    */
   if (containerIndex === -1) {
+    if (actionRows.length === 0) {
+      return normalizeContainers(output);
+    }
+
     const containerChildTypes = new Set([
       ACTION_ROW_TYPE,
       9,  // Section
@@ -181,27 +223,19 @@ export function mergeActionRowsIntoContainers(
   }
 
   /*
-   * إضافة الأزرار والقوائم إلى آخر Container.
-   * لو وصلنا للحد الأقصى، ننشئ Container إضافي.
+   * يوجد Container:
+   * نضيف القوائم والأزرار إليه،
+   * ثم نفحص جميع الـContainers ونقسم الزائد.
    */
-  for (const row of actionRows) {
-    let container = output[containerIndex];
+  if (actionRows.length > 0) {
+    const container = output[containerIndex];
 
     if (!Array.isArray(container.components)) {
       container.components = [];
     }
 
-    if (
-      container.components.length >=
-      MAX_CONTAINER_CHILDREN
-    ) {
-      output.push(createContainer());
-      containerIndex = output.length - 1;
-      container = output[containerIndex];
-    }
-
-    container.components.push(row);
+    container.components.push(...actionRows);
   }
 
-  return output;
+  return normalizeContainers(output);
 }
