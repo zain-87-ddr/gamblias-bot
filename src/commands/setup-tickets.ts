@@ -7,9 +7,17 @@ import {
 
 import type { BotCommand } from "../types/command.js";
 
-import { sendTicketPanel } from "../tickets/ticket.ts";
-import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
-import { setTicketGuildConfig } from "../tickets/ticket-store.ts";
+import {
+  sendConfiguredTicketPanel,
+} from "../tickets/ticket-panel-flow.ts";
+
+import {
+  getGuildLanguageOrDefault,
+} from "../settings/guild-settings.ts";
+
+import {
+  setTicketGuildConfig,
+} from "../tickets/ticket-store.ts";
 
 export const setupTicketsCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -44,7 +52,7 @@ export const setupTicketsCommand: BotCommand = {
 
     if (!guild) {
       await interaction.reply({
-        content: "❌ This command must be used inside a server.",
+        content: "This command must be used inside a server.",
         ephemeral: true,
       });
       return;
@@ -58,8 +66,8 @@ export const setupTicketsCommand: BotCommand = {
     if (!managerRole || managerRole.guild.id !== guild.id) {
       await interaction.reply({
         content: language === "ar"
-          ? "❌ اختار رتبة صحيحة من نفس السيرفر."
-          : "❌ Select a valid role from this server.",
+          ? "اختار رتبة صحيحة من نفس السيرفر."
+          : "Select a valid role from this server.",
         ephemeral: true,
       });
       return;
@@ -68,8 +76,8 @@ export const setupTicketsCommand: BotCommand = {
     if (category && category.type !== ChannelType.GuildCategory) {
       await interaction.reply({
         content: language === "ar"
-          ? "❌ اختار تصنيف صحيح."
-          : "❌ Select a valid category.",
+          ? "اختار تصنيف صحيح."
+          : "Select a valid category.",
         ephemeral: true,
       });
       return;
@@ -78,50 +86,57 @@ export const setupTicketsCommand: BotCommand = {
     if (logChannel && logChannel.type !== ChannelType.GuildText) {
       await interaction.reply({
         content: language === "ar"
-          ? "❌ اختار قناة نصية صحيحة للسجلات."
-          : "❌ Select a valid text channel for logs.",
+          ? "اختار قناة نصية صحيحة للسجلات."
+          : "Select a valid text channel for logs.",
         ephemeral: true,
       });
       return;
     }
 
-    if (!interaction.channel?.isTextBased()) {
+    const channel = interaction.channel;
+
+    if (
+      !channel ||
+      channel.type !== ChannelType.GuildText
+    ) {
       await interaction.reply({
         content: language === "ar"
-          ? "❌ مش قادر أرسل لوحة التذاكر في القناة دي."
-          : "❌ I can't send the ticket panel in this channel.",
+          ? "لا يمكن إرسال لوحة التذاكر في هذه القناة."
+          : "The ticket panel cannot be sent in this channel.",
         ephemeral: true,
       });
       return;
     }
 
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({
+      ephemeral: true,
+    });
 
     try {
       await setTicketGuildConfig(guild.id, {
         staffRoleId: managerRole.id,
-        panelChannelId: interaction.channel.id,
+        panelChannelId: channel.id,
         ...(category ? { categoryId: category.id } : {}),
         ...(logChannel ? { logChannelId: logChannel.id } : {}),
       });
 
-      await sendTicketPanel(interaction.channel as any);
+      await sendConfiguredTicketPanel(channel);
 
       await interaction.editReply({
         content: language === "ar"
           ? [
-              "✅ تم إعداد نظام التذاكر وإرسال اللوحة.",
+              "تم إعداد نظام التذاكر وإرسال اللوحة.",
               "",
-              `**رتبة مسؤول التذاكر:** ${managerRole}`,
-              `**تصنيف التذاكر:** ${category ?? "بدون تغيير"}`,
-              `**قناة السجلات:** ${logChannel ?? "بدون تغيير"}`,
+              `رتبة مسؤول التذاكر: ${managerRole}`,
+              `تصنيف التذاكر: ${category ?? "بدون تغيير"}`,
+              `قناة السجلات: ${logChannel ?? "بدون تغيير"}`,
             ].join("\n")
           : [
-              "✅ Ticket system configured and panel sent.",
+              "Ticket system configured and panel sent.",
               "",
-              `**Ticket Manager Role:** ${managerRole}`,
-              `**Ticket Category:** ${category ?? "Unchanged"}`,
-              `**Ticket Log Channel:** ${logChannel ?? "Unchanged"}`,
+              `Ticket Manager Role: ${managerRole}`,
+              `Ticket Category: ${category ?? "Unchanged"}`,
+              `Ticket Log Channel: ${logChannel ?? "Unchanged"}`,
             ].join("\n"),
       });
     } catch (error) {
@@ -132,8 +147,8 @@ export const setupTicketsCommand: BotCommand = {
 
       await interaction.editReply({
         content: language === "ar"
-          ? "❌ حصل خطأ أثناء إعداد نظام التذاكر."
-          : "❌ An error occurred while setting up the ticket system.",
+          ? "حصل خطأ أثناء إعداد نظام التذاكر."
+          : "An error occurred while setting up the ticket system.",
       });
     }
   },
