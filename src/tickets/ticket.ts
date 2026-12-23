@@ -40,27 +40,27 @@ export const TICKET_TYPES = {
   complaint: {
     ar: { name: "شكوى", description: "تقديم شكوى على عضو أو موقف داخل السيرفر" },
     en: { name: "Complaint", description: "Report a member or an incident in the server" },
-    emoji: "📢",
+    emoji: "",
   },
   staff_application: {
     ar: { name: "تقديم إدارة", description: "التقديم على فريق الإدارة" },
     en: { name: "Staff Application", description: "Apply to join the staff team" },
-    emoji: "🛡️",
+    emoji: "",
   },
   suggestion: {
     ar: { name: "اقتراح", description: "اقتراح لتطوير السيرفر" },
     en: { name: "Suggestion", description: "Suggest an improvement" },
-    emoji: "💡",
+    emoji: "",
   },
   girls_verification: {
     ar: { name: "توثيق بنات", description: "طلب توثيق الحساب كعضوة" },
     en: { name: "Girls Verification", description: "Request account verification" },
-    emoji: "👩",
+    emoji: "",
   },
   inquiry: {
     ar: { name: "استفسار", description: "أي سؤال بخصوص السيرفر" },
     en: { name: "Inquiry", description: "Ask a question about the server" },
-    emoji: "❓",
+    emoji: "",
   },
 } as const;
 
@@ -84,31 +84,20 @@ export function getTicketTypeName(
 function getPanelContent(language: GuildLanguage) {
   if (language === "ar") {
     return {
-      title: "🎫 نظام التذاكر",
+      title: "نظام التذاكر",
       description:
         "مرحبًا بك في نظام الدعم.\n" +
-        "اختار نوع التذكرة المناسب لطلبك.\n\n" +
-        "📢 **الشكاوى** — للإبلاغ عن مشكلة.\n\n" +
-        "🛡️ **التقديم للإدارة** — للانضمام لفريق الإدارة.\n\n" +
-        "💡 **الاقتراحات** — لتطوير السيرفر.\n\n" +
-        "👩 **توثيق البنات** — لطلب توثيق الحساب.\n\n" +
-        "❓ **الاستفسارات** — لأي سؤال أو مساعدة.\n\n" +
-        "اضغط على الزر بالأسفل للبدء.",
+        "اختار نوع التذكرة المناسب لطلبك.",
       button: "فتح تذكرة",
       footer: "نظام الدعم",
     };
   }
 
   return {
-    title: "🎫 Support Center",
+    title: "Support Center",
     description:
       "Welcome to our support center.\n" +
-      "Choose the ticket type that best matches your request.\n\n" +
-      "📢 **Complaints** — Report a problem.\n\n" +
-      "🛡️ **Staff Applications** — Apply to join the staff team.\n\n" +
-      "💡 **Suggestions** — Suggest improvements.\n\n" +
-      "👩 **Girls Verification** — Request account verification.\n\n" +
-      "❓ **Inquiries** — Ask questions or request help.",
+      "Choose the ticket type that best matches your request.",
     button: "Open a Ticket",
     footer: "Support System",
   };
@@ -135,7 +124,6 @@ export async function sendTicketPanel(channel: TextChannel) {
   const button = new ButtonBuilder()
     .setCustomId(TICKET_PANEL_BUTTON)
     .setLabel(content.button)
-    .setEmoji("🎫")
     .setStyle(ButtonStyle.Primary);
 
   await channel.send({
@@ -151,8 +139,8 @@ export function createTicketTypeMenu(language: GuildLanguage) {
     .setCustomId(TICKET_TYPE_MENU)
     .setPlaceholder(
       language === "ar"
-        ? "🎫 اختار نوع التذكرة"
-        : "🎫 Choose a ticket type",
+        ? "اختار نوع التذكرة"
+        : "Choose a ticket type",
     );
 
   for (const [value, data] of Object.entries(TICKET_TYPES)) {
@@ -162,7 +150,6 @@ export function createTicketTypeMenu(language: GuildLanguage) {
       new StringSelectMenuOptionBuilder()
         .setLabel(localized.name)
         .setDescription(localized.description)
-        .setEmoji(data.emoji)
         .setValue(value),
     );
   }
@@ -176,19 +163,17 @@ export function createTicketLanguageMenu(language: GuildLanguage) {
     .setCustomId(TICKET_TYPE_MENU)
     .setPlaceholder(
       language === "ar"
-        ? "🌐 اختار لغة التذكرة"
-        : "🌐 Choose the ticket language",
+        ? "اختار لغة التذكرة"
+        : "Choose the ticket language",
     )
     .addOptions(
       new StringSelectMenuOptionBuilder()
         .setLabel("العربية")
         .setDescription("استخدم العربية داخل هذه التذكرة")
-        .setEmoji("🇪🇬")
         .setValue("language_ar"),
       new StringSelectMenuOptionBuilder()
         .setLabel("English")
         .setDescription("Use English inside this ticket")
-        .setEmoji("🇬🇧")
         .setValue("language_en"),
     );
 
@@ -216,17 +201,14 @@ export function createTicketButtons(
     new ButtonBuilder()
       .setCustomId(TICKET_CLAIM_BUTTON)
       .setLabel(labels.claim)
-      .setEmoji(claimedBy ? "↩️" : "🙋")
       .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(TICKET_ADD_MEMBER_BUTTON)
       .setLabel(labels.add)
-      .setEmoji("👥")
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(TICKET_CLOSE_BUTTON)
       .setLabel(labels.close)
-      .setEmoji("🔒")
       .setStyle(ButtonStyle.Danger),
   );
 }
@@ -235,9 +217,7 @@ export function createAddMemberMenu(language: GuildLanguage) {
   const menu = new UserSelectMenuBuilder()
     .setCustomId(TICKET_ADD_MEMBER_MENU)
     .setPlaceholder(
-      language === "ar"
-        ? "👤 اختار العضو"
-        : "👤 Choose a member",
+      language === "ar" ? "اختار العضو" : "Choose a member",
     )
     .setMinValues(1)
     .setMaxValues(1);
@@ -253,32 +233,26 @@ export function createTicketManagementMenu(
   const menu = new StringSelectMenuBuilder()
     .setCustomId(TICKET_TYPE_MENU)
     .setPlaceholder(
-      language === "ar"
-        ? "إدارة التذكرة"
-        : "Manage ticket",
+      language === "ar" ? "إدارة التذكرة" : "Manage ticket",
     );
 
   if (closed) {
     menu.addOptions(
       new StringSelectMenuOptionBuilder()
         .setLabel(language === "ar" ? "إعادة فتح التذكرة" : "Reopen Ticket")
-        .setValue("ticket_reopen")
-        .setEmoji("🔓"),
+        .setValue("ticket_reopen"),
       new StringSelectMenuOptionBuilder()
         .setLabel(language === "ar" ? "حذف التذكرة" : "Delete Ticket")
-        .setValue("ticket_delete")
-        .setEmoji("🗑️"),
+        .setValue("ticket_delete"),
     );
   } else {
     menu.addOptions(
       new StringSelectMenuOptionBuilder()
         .setLabel(language === "ar" ? "إضافة عضو" : "Add Member")
-        .setValue("ticket_add")
-        .setEmoji("➕"),
+        .setValue("ticket_add"),
       new StringSelectMenuOptionBuilder()
         .setLabel(language === "ar" ? "إزالة عضو" : "Remove Member")
-        .setValue("ticket_remove")
-        .setEmoji("➖"),
+        .setValue("ticket_remove"),
     );
   }
 
@@ -297,12 +271,10 @@ export function createTicketDeleteConfirmation(language: GuildLanguage) {
     .addOptions(
       new StringSelectMenuOptionBuilder()
         .setLabel(language === "ar" ? "نعم، احذف التذكرة" : "Yes, delete ticket")
-        .setValue("ticket_delete_confirm")
-        .setEmoji("🗑️"),
+        .setValue("ticket_delete_confirm"),
       new StringSelectMenuOptionBuilder()
         .setLabel(language === "ar" ? "إلغاء" : "Cancel")
-        .setValue("ticket_delete_cancel")
-        .setEmoji("❌"),
+        .setValue("ticket_delete_cancel"),
     );
 
   return new ActionRowBuilder<StringSelectMenuBuilder>()
@@ -348,20 +320,20 @@ async function sendConfiguredTicketLog(
     ) {
       const embed = new EmbedBuilder()
         .setColor(0x5865f2)
-        .setTitle(`🎫 ${title}`)
+        .setTitle(title)
         .addFields(
           {
-            name: language === "ar" ? "🎫 التذكرة" : "🎫 Ticket",
+            name: language === "ar" ? "التذكرة" : "Ticket",
             value: `${channel} (\`${channel.id}\`)`,
             inline: true,
           },
           {
-            name: language === "ar" ? "👤 العضو" : "👤 Member",
+            name: language === "ar" ? "العضو" : "Member",
             value: `${member} (\`${member.id}\`)`,
             inline: true,
           },
           {
-            name: language === "ar" ? "📂 النوع" : "📂 Type",
+            name: language === "ar" ? "النوع" : "Type",
             value: typeName,
           },
         )
@@ -386,6 +358,7 @@ export async function createTicket(
   member: GuildMember,
   ticketType: string,
   language: GuildLanguage,
+  customTypeName?: string,
 ) {
   if (!isValidTicketType(ticketType)) {
     throw new Error(`Invalid ticket type: ${ticketType}`);
@@ -410,7 +383,8 @@ export async function createTicket(
   if (existingChannel) return existingChannel;
 
   const config = await getTicketGuildConfig(guild.id);
-  const typeName = getTicketTypeName(ticketType, language);
+  const typeName = customTypeName?.trim() || getTicketTypeName(ticketType, language);
+
   const channelName =
     `ticket-${member.user.username.toLowerCase()
       .replace(/[^a-z0-9-_]/g, "")
@@ -499,27 +473,27 @@ export async function createTicket(
   }
 
   const description = language === "ar"
-    ? `**👤 صاحب التذكرة:** ${member}\n` +
-      `**📂 النوع:** ${typeName}\n` +
-      "**🌐 اللغة:** العربية\n\n" +
+    ? `**صاحب التذكرة:** ${member}\n` +
+      `**النوع:** ${typeName}\n` +
+      "**اللغة:** العربية\n\n" +
       "أهلًا بيك في تذكرتك. اكتب طلبك بالتفصيل، وفريق الإدارة هيتابع معاك.\n\n" +
-      "🙋 يقدر أحد أفراد الإدارة يستلم التذكرة.\n" +
-      "👥 تقدر تطلب إضافة أو إزالة عضو.\n" +
-      "🔒 استخدم زر الإغلاق لما يتم حل الموضوع."
-    : `**👤 Ticket Owner:** ${member}\n` +
-      `**📂 Type:** ${typeName}\n` +
-      "**🌐 Language:** English\n\n" +
+      "يقدر أحد أفراد الإدارة يستلم التذكرة.\n" +
+      "تقدر تطلب إضافة أو إزالة عضو.\n" +
+      "استخدم زر الإغلاق لما يتم حل الموضوع."
+    : `**Ticket Owner:** ${member}\n` +
+      `**Type:** ${typeName}\n` +
+      "**Language:** English\n\n" +
       "Welcome to your ticket. Describe your request in detail and staff will assist you.\n\n" +
-      "🙋 A staff member can claim this ticket.\n" +
-      "👥 Members can be added or removed by staff.\n" +
-      "🔒 Use the close button when your issue is resolved.";
+      "A staff member can claim this ticket.\n" +
+      "Members can be added or removed by staff.\n" +
+      "Use the close button when your issue is resolved.";
 
   const embed = applyEmbedStyle(
     guild.id,
     "ticket-open",
     new EmbedBuilder()
       .setColor(0x5865f2)
-      .setTitle(`🎫 ${typeName}`)
+      .setTitle(typeName)
       .setDescription(description)
       .setThumbnail(member.displayAvatarURL({
         extension: "png",
