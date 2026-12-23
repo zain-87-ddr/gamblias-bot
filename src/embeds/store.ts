@@ -1,3 +1,4 @@
+
 import {
   mkdirSync,
   readFileSync,
@@ -65,23 +66,21 @@ export type EmbedFieldStyle = {
 export type EmbedStyle = {
   title?: string;
   description?: string;
-
   author?: {
     name: string;
     url?: string;
     iconURL?: string;
   };
-
   footer?: {
     text: string;
     iconURL?: string;
   };
-
   image?: string;
   thumbnail?: string;
   color?: number;
   fields?: EmbedFieldStyle[];
   separators?: EmbedSeparatorPosition[];
+  timestamp?: boolean;
 };
 
 export type EmbedVariables = Record<
@@ -89,7 +88,7 @@ export type EmbedVariables = Record<
   string | number | null | undefined
 >;
 
-type GuildStyles = Record<string, EmbedStyle>;
+type GuildStyles = Partial<Record<EmbedTemplate, EmbedStyle>>;
 type Store = Record<string, GuildStyles>;
 
 const FILE_PATH = resolve(
@@ -195,16 +194,9 @@ export function applyEmbedStyle(
     embed.setAuthor(
       style.author.name
         ? {
-            name: replaceEmbedVariables(
-              style.author.name,
-              variables,
-            ),
-            ...(style.author.url
-              ? { url: style.author.url }
-              : {}),
-            ...(style.author.iconURL
-              ? { iconURL: style.author.iconURL }
-              : {}),
+            name: replaceEmbedVariables(style.author.name, variables),
+            ...(style.author.url ? { url: style.author.url } : {}),
+            ...(style.author.iconURL ? { iconURL: style.author.iconURL } : {}),
           }
         : null,
     );
@@ -214,13 +206,8 @@ export function applyEmbedStyle(
     embed.setFooter(
       style.footer.text
         ? {
-            text: replaceEmbedVariables(
-              style.footer.text,
-              variables,
-            ),
-            ...(style.footer.iconURL
-              ? { iconURL: style.footer.iconURL }
-              : {}),
+            text: replaceEmbedVariables(style.footer.text, variables),
+            ...(style.footer.iconURL ? { iconURL: style.footer.iconURL } : {}),
           }
         : null,
     );
@@ -246,6 +233,12 @@ export function applyEmbedStyle(
         inline: field.inline,
       })),
     );
+  }
+
+  if (style.timestamp === true) {
+    embed.setTimestamp();
+  } else if (style.timestamp === false) {
+    embed.setTimestamp(null);
   }
 
   (
