@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   Events,
@@ -10,6 +9,7 @@ import {
 import { sendClearLog } from "../logs/index.ts";
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
 const DEFAULT_AMOUNT = 5;
@@ -25,23 +25,63 @@ async function handleClear(message: Message) {
     ".مسح",
     ".clear",
   );
+
   if (input === null) return;
 
-  if (!hasBotPermission(message.guild.id, message.member, "moderation.clear")) return;
+  const language = await getGuildTextLanguage(message.guild.id);
+  const t = (ar: string, en: string) => language === "ar" ? ar : en;
+
+  if (!hasBotPermission(message.guild.id, message.member, "moderation.clear")) {
+    await message.reply({
+      content: t(
+        "❌ مش مسموح لك تستخدم Permission **Clear**.",
+        "❌ You are not allowed to use the **Clear** permission.",
+      ),
+    });
+    return;
+  }
 
   const botMember = message.guild.members.me ?? await message.guild.members.fetchMe();
-  if (!botMember.permissions.has(PermissionFlagsBits.ManageMessages)) return;
+
+  if (!botMember.permissions.has(PermissionFlagsBits.ManageMessages)) {
+    await message.reply({
+      content: t(
+        "❌ البوت محتاج صلاحية **Manage Messages**.",
+        "❌ The bot needs **Manage Messages** permission.",
+      ),
+    });
+    return;
+  }
 
   let amount = DEFAULT_AMOUNT;
 
   if (input) {
     const parsedAmount = Number(input);
-    if (!Number.isInteger(parsedAmount) || parsedAmount < 1 || parsedAmount > MAX_AMOUNT) return;
+
+    if (!Number.isInteger(parsedAmount) || parsedAmount < 1 || parsedAmount > MAX_AMOUNT) {
+      await message.reply({
+        content: t(
+          `❌ اكتب رقم صحيح من 1 إلى ${MAX_AMOUNT}.`,
+          `❌ Enter a valid number between 1 and ${MAX_AMOUNT}.`,
+        ),
+      });
+      return;
+    }
+
     amount = parsedAmount;
   }
 
   const channel = message.channel;
-  if (!channel.isTextBased() || !("messages" in channel)) return;
+
+  if (!channel.isTextBased() || !("messages" in channel)) {
+    await message.reply({
+      content: t(
+        "❌ الأمر ده مش متاح في القناة دي.",
+        "❌ This command is not available in this channel.",
+      ),
+    });
+    return;
+  }
 
   let deleted = 0;
   let targetUserId: string | undefined;
@@ -64,16 +104,23 @@ async function handleClear(message: Message) {
 
       if (messages.size === 0) break;
 
-      const targetMessages = messages.filter((msg) => msg.author.id === targetUserId);
+      const targetMessages = messages.filter(
+        (msg) => msg.author.id === targetUserId,
+      );
 
       if (targetMessages.size > 0) {
         const remaining = amount - deleted;
-        const selected = [...targetMessages.values()].slice(0, Math.min(remaining, 100));
+        const selected = [...targetMessages.values()].slice(
+          0,
+          Math.min(remaining, 100),
+        );
+
         const result = await channel.bulkDelete(selected, true);
         deleted += result.size;
       }
 
       lastMessageId = messages.last()?.id;
+
       if (!lastMessageId || messages.size < 100) break;
     }
   } else {
@@ -91,7 +138,15 @@ async function handleClear(message: Message) {
     }
   }
 
-  if (deleted === 0) return;
+  if (deleted === 0) {
+    await channel.send({
+      content: t(
+        "⚠️ مفيش رسائل قابلة للمسح. الرسائل الأقدم من 14 يوم لا يمكن مسحها بالطريقة دي.",
+        "⚠️ No messages could be deleted. Messages older than 14 days cannot be bulk deleted.",
+      ),
+    });
+    return;
+  }
 
   await sendClearLog(
     message.guild,
@@ -103,16 +158,24 @@ async function handleClear(message: Message) {
 
   const embed = new EmbedBuilder()
     .setColor(0x5865f2)
-    .setTitle("🧹 تم تنظيف المحادثة")
+    .setTitle(t("تم تنظيف المحادثة", "Chat Cleared"))
     .addFields(
-      { name: "🛡️ بواسطة", value: message.author.toString(), inline: true },
-      { name: "🗑️ عدد الرسائل", value: `\`${deleted}\``, inline: true },
+      {
+        name: t("بواسطة", "Moderator"),
+        value: message.author.toString(),
+        inline: true,
+      },
+      {
+        name: t("عدد الرسائل", "Messages Deleted"),
+        value: `\`${deleted}\``,
+        inline: true,
+      },
     )
     .setTimestamp();
 
   if (targetUserId && targetUserMention) {
     embed.addFields({
-      name: "👤 العضو",
+      name: t("العضو", "Member"),
       value: targetUserMention,
       inline: true,
     });
@@ -142,6 +205,16 @@ export function registerClearSystem(client: Client) {
       await handleClear(message);
     } catch (error) {
       console.error("Clear system error:", error);
+
+      if (!message.replied && message.guild) {
+        const language = await getGuildTextLanguage(message.guild.id);
+
+        await message.reply({
+          content: language === "ar"
+            ? "❌ حصل خطأ أثناء مسح الرسائل."
+            : "❌ An error occurred while clearing messages.",
+        }).catch(() => {});
+      }
     }
   });
 }
