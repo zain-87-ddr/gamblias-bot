@@ -40,8 +40,8 @@ export function registerSaySystem(client: Client) {
       if (!text) {
         await message.reply({
           content: t(
-            "❌ اكتب الرسالة اللي عايز البوت يقولها.\n\nمثال:\n`ساي أهلاً بيكم في السيرفر ❤️`",
-            "❌ Enter the message you want the bot to send.\n\nExample:\n`say Welcome to the server ❤️`",
+            "❌ اكتب الرسالة اللي عايز البوت يقولها.\n\nمثال:\n`ساي أهلاً بيكم في السيرفر`",
+            "❌ Enter the message you want the bot to send.\n\nExample:\n`say Welcome to the server`",
           ),
         });
         return;
@@ -89,6 +89,16 @@ export function registerSaySystem(client: Client) {
       });
     } catch (error) {
       console.error("[SaySystem] Error:", error);
+
+      if (!message.replied && message.guild) {
+        const language = await getGuildTextLanguage(message.guild.id);
+
+        await message.reply({
+          content: language === "ar"
+            ? "❌ حصل خطأ أثناء تنفيذ أمر ساي."
+            : "❌ An error occurred while executing the Say command.",
+        }).catch(() => {});
+      }
     }
   });
 }
