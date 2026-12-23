@@ -12,8 +12,8 @@ import { sendTimeoutLog } from "../logs/index.ts";
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
-const TIMEOUT_COMMAND = "تايم";
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000;
 
@@ -230,13 +230,14 @@ async function handleTimeout(
     return;
   }
 
-  const content = message.content.trim();
+  const input = await getLocalizedCommandRemainder(
+    message.guild.id,
+    message.content,
+    "تايم",
+    "t",
+  );
 
-  if (
-    content !== TIMEOUT_COMMAND &&
-    !content.startsWith(`${TIMEOUT_COMMAND} `) &&
-    !content.startsWith(`${TIMEOUT_COMMAND}\n`)
-  ) {
+  if (input === null) {
     return;
   }
 
@@ -256,10 +257,6 @@ async function handleTimeout(
 
     return;
   }
-
-  const input = content
-    .slice(TIMEOUT_COMMAND.length)
-    .trim();
 
   const {
     target,
@@ -423,16 +420,20 @@ export function registerTimeoutSystem(
           error,
         );
 
-        if (
-          message.guild &&
-          message.content
-            .trim()
-            .startsWith(TIMEOUT_COMMAND)
-        ) {
-          await reply(
-            message,
-            "حدث خطأ أثناء تنفيذ التايم. يرجى المحاولة مرة أخرى.",
+        if (message.guild && message.member) {
+          const input = await getLocalizedCommandRemainder(
+            message.guild.id,
+            message.content,
+            "تايم",
+            "t",
           );
+
+          if (input !== null) {
+            await reply(
+              message,
+              "حدث خطأ أثناء تنفيذ التايم. يرجى المحاولة مرة أخرى.",
+            );
+          }
         }
       }
     },
