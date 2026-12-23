@@ -13,6 +13,11 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import {
+  localizeModerationEmbed,
+  localizeModerationText,
+} from "../i18n/moderation.ts";
 
 type RemovalTarget = {
   target: GuildMember | null;
@@ -23,9 +28,11 @@ async function reply(
   message: Message,
   content: string,
 ) {
+  const language = await getGuildTextLanguage(message.guild!.id);
+
   await sendTemporaryReply(
     message,
-    content,
+    localizeModerationText(content, language),
   );
 }
 
@@ -309,13 +316,14 @@ async function handleUnwarn(
   const input = await getLocalizedCommandRemainder(
     message.guild.id,
     message.content,
-    "انورن",
-    "unw",
+    "removeWarn",
   );
 
   if (input === null) {
     return;
   }
+
+  const language = await getGuildTextLanguage(message.guild.id);
 
   if (
     !hasBotPermission(
@@ -365,28 +373,34 @@ async function handleUnwarn(
   if (count === 0) {
     await channel.send({
       embeds: [
-        noWarningsEmbed(resolved.target),
+        localizeModerationEmbed(
+          noWarningsEmbed(resolved.target),
+          language,
+        ),
       ],
     });
 
     return;
   }
 
-  const embed = applyEmbedStyle(
-    message.guild.id,
-    "warning",
-    unwarnEmbed(
-      resolved.target,
-      message.member,
-      reason,
-      count,
+  const embed = localizeModerationEmbed(
+    applyEmbedStyle(
+      message.guild.id,
+      "warning",
+      unwarnEmbed(
+        resolved.target,
+        message.member,
+        reason,
+        count,
+      ),
+      {
+        member: resolved.target.toString(),
+        moderator: message.member.toString(),
+        reason,
+        count,
+      },
     ),
-    {
-      member: resolved.target.toString(),
-      moderator: message.member.toString(),
-      reason,
-      count,
-    },
+    language,
   );
 
   const undoRow = createUndoRow({
@@ -417,13 +431,14 @@ async function handleUntimeout(
   const input = await getLocalizedCommandRemainder(
     message.guild.id,
     message.content,
-    "انتايم",
-    "unt",
+    "removeTimeout",
   );
 
   if (input === null) {
     return;
   }
+
+  const language = await getGuildTextLanguage(message.guild.id);
 
   if (
     !hasBotPermission(
@@ -472,7 +487,10 @@ async function handleUntimeout(
   if (!isTimedOut) {
     await channel.send({
       embeds: [
-        noTimeoutEmbed(resolved.target),
+        localizeModerationEmbed(
+          noTimeoutEmbed(resolved.target),
+          language,
+        ),
       ],
     });
 
@@ -484,17 +502,20 @@ async function handleUntimeout(
     "إزالة التايم أوت",
   );
 
-  const embed = applyEmbedStyle(
-    message.guild.id,
-    "untimeout",
-    untimeoutEmbed(
-      resolved.target,
-      message.member,
+  const embed = localizeModerationEmbed(
+    applyEmbedStyle(
+      message.guild.id,
+      "untimeout",
+      untimeoutEmbed(
+        resolved.target,
+        message.member,
+      ),
+      {
+        member: resolved.target.toString(),
+        moderator: message.member.toString(),
+      },
     ),
-    {
-      member: resolved.target.toString(),
-      moderator: message.member.toString(),
-    },
+    language,
   );
 
   const undoRow = createUndoRow({
@@ -531,16 +552,14 @@ export function registerRemovalSystem(
             await getLocalizedCommandRemainder(
               message.guild.id,
               message.content,
-              "انورن",
-              "unw",
+              "removeWarn",
             );
 
           const untimeoutInput =
             await getLocalizedCommandRemainder(
               message.guild.id,
               message.content,
-              "انتايم",
-              "unt",
+              "removeTimeout",
             );
 
           if (unwarnInput !== null) {
