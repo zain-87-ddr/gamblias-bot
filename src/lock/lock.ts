@@ -1,3 +1,4 @@
+
 import {
   EmbedBuilder,
   PermissionFlagsBits,
@@ -13,19 +14,23 @@ import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 export function registerLockSystem(client: Client) {
   client.on("messageCreate", async (message) => {
     try {
-      if (message.author.bot || !message.guild || !message.channel.isTextBased()) return;
+      if (
+        message.author.bot ||
+        !message.guild ||
+        !message.channel.isTextBased()
+      ) {
+        return;
+      }
 
       const lockRemainder = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        "قفل",
         "lock",
       );
 
       const unlockRemainder = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        "فتح",
         "unlock",
       );
 
@@ -35,18 +40,28 @@ export function registerLockSystem(client: Client) {
       if (!isLock && !isUnlock) return;
 
       const language = await getGuildTextLanguage(message.guild.id);
-      const t = (ar: string, en: string) => language === "ar" ? ar : en;
+      const t = (ar: string, en: string) =>
+        language === "ar" ? ar : en;
 
       if (!message.member) return;
 
-      const permission = isLock ? "channels.lock" : "channels.unlock";
+      const permission = isLock
+        ? "channels.lock"
+        : "channels.unlock";
+
       const permissionName = isLock ? "Lock" : "Unlock";
 
-      if (!hasBotPermission(message.guild.id, message.member, permission)) {
+      if (
+        !hasBotPermission(
+          message.guild.id,
+          message.member,
+          permission,
+        )
+      ) {
         await message.reply({
           content: t(
-            `❌ مش مسموح لك تستخدم Permission **${permissionName}**.`,
-            `❌ You are not allowed to use the **${permissionName}** permission.`,
+            `مش مسموح لك تستخدم صلاحية **${permissionName}**.`,
+            `You are not allowed to use the **${permissionName}** permission.`,
           ),
         });
         return;
@@ -57,8 +72,8 @@ export function registerLockSystem(client: Client) {
       if (channel.type !== 0) {
         await message.reply({
           content: t(
-            "❌ الأمر ده يشتغل في القنوات النصية فقط.",
-            "❌ This command only works in text channels.",
+            "الأمر ده يشتغل في القنوات النصية فقط.",
+            "This command only works in text channels.",
           ),
         });
         return;
@@ -69,18 +84,22 @@ export function registerLockSystem(client: Client) {
       if (!botMember) {
         await message.reply({
           content: t(
-            "❌ مش قادر أحدد البوت داخل السيرفر.",
-            "❌ Could not identify the bot in this server.",
+            "مش قادر أحدد البوت داخل السيرفر.",
+            "Could not identify the bot in this server.",
           ),
         });
         return;
       }
 
-      if (!botMember.permissions.has(PermissionFlagsBits.ManageChannels)) {
+      if (
+        !botMember.permissions.has(
+          PermissionFlagsBits.ManageChannels,
+        )
+      ) {
         await message.reply({
           content: t(
-            "❌ البوت محتاج صلاحية **Manage Channels** عشان يقدر يقفل أو يفتح القناة.",
-            "❌ The bot needs **Manage Channels** permission to lock or unlock this channel.",
+            "البوت محتاج صلاحية **Manage Channels** عشان يقدر يقفل أو يفتح القناة.",
+            "The bot needs **Manage Channels** permission to lock or unlock this channel.",
           ),
         });
         return;
@@ -108,7 +127,10 @@ export function registerLockSystem(client: Client) {
             )
             .setTimestamp()
             .setFooter({
-              text: t("نظام قفل القنوات", "Channel Lock System"),
+              text: t(
+                "نظام قفل القنوات",
+                "Channel Lock System",
+              ),
             }),
           {
             channel: channel.toString(),
@@ -139,7 +161,10 @@ export function registerLockSystem(client: Client) {
           )
           .setTimestamp()
           .setFooter({
-            text: t("نظام فتح القنوات", "Channel Lock System"),
+            text: t(
+              "نظام قفل القنوات",
+              "Channel Lock System",
+            ),
           }),
         {
           channel: channel.toString(),
@@ -152,12 +177,15 @@ export function registerLockSystem(client: Client) {
       console.error("[LockSystem] Error:", error);
 
       if (!message.replied && message.guild) {
-        const language = await getGuildTextLanguage(message.guild.id);
+        const language = await getGuildTextLanguage(
+          message.guild.id,
+        );
 
         await message.reply({
-          content: language === "ar"
-            ? "❌ حصل خطأ أثناء قفل أو فتح القناة."
-            : "❌ An error occurred while locking or unlocking the channel.",
+          content:
+            language === "ar"
+              ? "حصل خطأ أثناء قفل أو فتح القناة."
+              : "An error occurred while locking or unlocking the channel.",
         }).catch(() => {});
       }
     }
