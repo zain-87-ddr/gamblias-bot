@@ -1,3 +1,4 @@
+
 import {
   EmbedBuilder,
   Events,
@@ -19,8 +20,10 @@ const CONFIRMATION_DELETE_MS = 10_000;
 async function handleClear(message: Message) {
   if (!message.guild || message.author.bot || !message.member) return;
 
+  const guild = message.guild;
+
   const input = await getLocalizedCommandRemainder(
-    message.guild.id,
+    guild.id,
     message.content,
     ".مسح",
     ".clear",
@@ -28,26 +31,33 @@ async function handleClear(message: Message) {
 
   if (input === null) return;
 
-  const language = await getGuildTextLanguage(message.guild.id);
+  const language = await getGuildTextLanguage(guild.id);
   const t = (ar: string, en: string) => language === "ar" ? ar : en;
 
-  if (!hasBotPermission(message.guild.id, message.member, "moderation.clear")) {
+  if (
+    !hasBotPermission(
+      guild.id,
+      message.member,
+      "moderation.clear",
+    )
+  ) {
     await message.reply({
       content: t(
-        "❌ مش مسموح لك تستخدم Permission **Clear**.",
-        "❌ You are not allowed to use the **Clear** permission.",
+        "مش مسموح لك تستخدم Permission **Clear**.",
+        "You are not allowed to use the **Clear** permission.",
       ),
     });
     return;
   }
 
-  const botMember = message.guild.members.me ?? await message.guild.members.fetchMe();
+  const botMember =
+    guild.members.me ?? await guild.members.fetchMe();
 
   if (!botMember.permissions.has(PermissionFlagsBits.ManageMessages)) {
     await message.reply({
       content: t(
-        "❌ البوت محتاج صلاحية **Manage Messages**.",
-        "❌ The bot needs **Manage Messages** permission.",
+        "البوت محتاج صلاحية **Manage Messages**.",
+        "The bot needs **Manage Messages** permission.",
       ),
     });
     return;
@@ -55,14 +65,18 @@ async function handleClear(message: Message) {
 
   let amount = DEFAULT_AMOUNT;
 
-  if (input) {
-    const parsedAmount = Number(input);
+  if (input.trim()) {
+    const parsedAmount = Number(input.trim());
 
-    if (!Number.isInteger(parsedAmount) || parsedAmount < 1 || parsedAmount > MAX_AMOUNT) {
+    if (
+      !Number.isInteger(parsedAmount) ||
+      parsedAmount < 1 ||
+      parsedAmount > MAX_AMOUNT
+    ) {
       await message.reply({
         content: t(
-          `❌ اكتب رقم صحيح من 1 إلى ${MAX_AMOUNT}.`,
-          `❌ Enter a valid number between 1 and ${MAX_AMOUNT}.`,
+          `اكتب رقم صحيح من 1 إلى ${MAX_AMOUNT}.`,
+          `Enter a valid number between 1 and ${MAX_AMOUNT}.`,
         ),
       });
       return;
@@ -76,24 +90,38 @@ async function handleClear(message: Message) {
   if (!channel.isTextBased() || !("messages" in channel)) {
     await message.reply({
       content: t(
-        "❌ الأمر ده مش متاح في القناة دي.",
-        "❌ This command is not available in this channel.",
+        "الأمر ده مش متاح في القناة دي.",
+        "This command is not available in this channel.",
       ),
     });
     return;
   }
 
-  let deleted = 0;
   let targetUserId: string | undefined;
   let targetUserMention: string | undefined;
 
+  // Fetch the replied-to message before deleting the command message.
+  if (message.reference?.messageId) {
+    try {
+      const referencedMessage = await message.fetchReference();
+      targetUserId = referencedMessage.author.id;
+      targetUserMention = referencedMessage.author.toString();
+    } catch {
+      await message.reply({
+        content: t(
+          "مش قادر أوصل للرسالة اللي عملت عليها Reply.",
+          "Could not find the message you replied to.",
+        ),
+      });
+      return;
+    }
+  }
+
+  let deleted = 0;
+
   await message.delete().catch(() => {});
 
-  if (message.reference?.messageId) {
-    const referencedMessage = await message.fetchReference();
-    targetUserId = referencedMessage.author.id;
-    targetUserMention = referencedMessage.author.toString();
-
+  if (targetUserId) {
     let lastMessageId: string | undefined;
 
     while (deleted < amount) {
@@ -110,6 +138,7 @@ async function handleClear(message: Message) {
 
       if (targetMessages.size > 0) {
         const remaining = amount - deleted;
+
         const selected = [...targetMessages.values()].slice(
           0,
           Math.min(remaining, 100),
@@ -127,7 +156,10 @@ async function handleClear(message: Message) {
     while (deleted < amount) {
       const remaining = amount - deleted;
       const batchSize = Math.min(remaining, 100);
-      const messages = await channel.messages.fetch({ limit: batchSize });
+
+      const messages = await channel.messages.fetch({
+        limit: batchSize,
+      });
 
       if (messages.size === 0) break;
 
@@ -141,20 +173,24 @@ async function handleClear(message: Message) {
   if (deleted === 0) {
     await channel.send({
       content: t(
-        "⚠️ مفيش رسائل قابلة للمسح. الرسائل الأقدم من 14 يوم لا يمكن مسحها بالطريقة دي.",
-        "⚠️ No messages could be deleted. Messages older than 14 days cannot be bulk deleted.",
+        "مفيش رسائل قابلة للمسح. الرسائل الأقدم من 14 يوم لا يمكن مسحها بالطريقة دي.",
+        "No messages could be deleted. Messages older than 14 days cannot be bulk deleted.",
       ),
     });
     return;
   }
 
-  await sendClearLog(
-    message.guild,
-    message.author.toString(),
-    deleted,
-    channel.toString(),
-    targetUserMention,
-  );
+  try {
+    await sendClearLog(
+      guild,
+      message.author.toString(),
+      deleted,
+      channel.toString(),
+      targetUserMention,
+    );
+  } catch (error) {
+    console.error("[ClearSystem] Could not send clear log:", error);
+  }
 
   const embed = new EmbedBuilder()
     .setColor(0x5865f2)
@@ -182,7 +218,7 @@ async function handleClear(message: Message) {
   }
 
   const styledEmbed = applyEmbedStyle(
-    message.guild.id,
+    guild.id,
     "clear",
     embed,
     {
@@ -192,7 +228,9 @@ async function handleClear(message: Message) {
     },
   );
 
-  const confirmation = await channel.send({ embeds: [styledEmbed] });
+  const confirmation = await channel.send({
+    embeds: [styledEmbed],
+  });
 
   setTimeout(() => {
     void confirmation.delete().catch(() => {});
@@ -204,15 +242,15 @@ export function registerClearSystem(client: Client) {
     try {
       await handleClear(message);
     } catch (error) {
-      console.error("Clear system error:", error);
+      console.error("[ClearSystem] Error:", error);
 
       if (!message.replied && message.guild) {
         const language = await getGuildTextLanguage(message.guild.id);
 
         await message.reply({
           content: language === "ar"
-            ? "❌ حصل خطأ أثناء مسح الرسائل."
-            : "❌ An error occurred while clearing messages.",
+            ? "حصل خطأ أثناء مسح الرسائل."
+            : "An error occurred while clearing messages.",
         }).catch(() => {});
       }
     }
