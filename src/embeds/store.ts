@@ -38,7 +38,8 @@ export type EmbedTemplate =
   | "log-nickname"
   | "log-role"
   | "ticket-panel"
-  | "ticket-open";
+  | "ticket-open"
+  | "ticket-services";
 
 export type EmbedSeparatorPosition =
   | "top"
