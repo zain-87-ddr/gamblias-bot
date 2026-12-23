@@ -3,22 +3,25 @@ import {
   SlashCommandBuilder,
 } from "discord.js";
 
-import type { BotCommand } from "../types/command.js";
-import { sendTicketPanel } from "../tickets/ticket.ts";
-import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
+import type { BotCommand } from "../types/command.ts";
 
-export const setupTicketsCommand: BotCommand = {
+import {
+  getGuildLanguageOrDefault,
+  setWelcomeChannelId,
+} from "../settings/guild-settings.ts";
+
+export const welcomeCommand: BotCommand = {
   data: new SlashCommandBuilder()
-    .setName("setup-tickets")
-    .setDescription("Send the Ticket System panel.")
+    .setName("welcome")
+    .setDescription("Set this channel as the welcome channel.")
     .setDefaultMemberPermissions(
-      PermissionFlagsBits.Administrator.toString(),
+      PermissionFlagsBits.Administrator,
     ),
 
   async execute(interaction) {
     if (!interaction.guild) {
       await interaction.reply({
-        content: "❌ This command must be used inside a server.",
+        content: "This command can only be used inside a server.",
         ephemeral: true,
       });
       return;
@@ -28,36 +31,64 @@ export const setupTicketsCommand: BotCommand = {
       interaction.guild.id,
     );
 
-    if (!interaction.channel?.isTextBased()) {
+    if (
+      !interaction.memberPermissions?.has(
+        PermissionFlagsBits.Administrator,
+      )
+    ) {
       await interaction.reply({
-        content: language === "ar"
-          ? "❌ مش قادر أرسل لوحة التذاكر في القناة دي."
-          : "❌ I can't send the ticket panel in this channel.",
+        content:
+          language === "ar"
+            ? "❌ الأمر ده متاح لمديري السيرفر فقط."
+            : "❌ Only server administrators can use this command.",
+        ephemeral: true,
+      });
+      return;
+    }
+
+    const channel = interaction.channel;
+
+    if (
+      !channel ||
+      !channel.isTextBased() ||
+      !channel.isSendable()
+    ) {
+      await interaction.reply({
+        content:
+          language === "ar"
+            ? "❌ لازم تستخدم الأمر داخل قناة نصية."
+            : "❌ You must use this command in a text channel.",
         ephemeral: true,
       });
       return;
     }
 
     try {
-      await sendTicketPanel(interaction.channel as any);
+      await setWelcomeChannelId(
+        interaction.guild.id,
+        channel.id,
+      );
 
       await interaction.reply({
-        content: language === "ar"
-          ? "✅ تم إرسال لوحة نظام التذاكر بنجاح."
-          : "✅ The ticket system panel was sent successfully.",
+        content:
+          language === "ar"
+            ? `✅ تم تحديد ${channel} كقناة ترحيب.\n\nأي عضو جديد يدخل السيرفر هتتبعت له رسالة الترحيب هنا.`
+            : `✅ ${channel} is now the welcome channel.\n\nNew members will receive their welcome message here.`,
         ephemeral: true,
       });
     } catch (error) {
-      console.error("Could not setup ticket system:", error);
+      console.error(
+        `Could not save welcome channel for guild ${interaction.guild.id}:`,
+        error,
+      );
 
-      if (!interaction.replied && !interaction.deferred) {
-        await interaction.reply({
-          content: language === "ar"
-            ? "❌ حصل خطأ أثناء إرسال لوحة التذاكر."
-            : "❌ An error occurred while sending the ticket panel.",
-          ephemeral: true,
-        });
-      }
+      await interaction.reply({
+        content:
+          language === "ar"
+            ? "❌ حصل خطأ أثناء حفظ إعدادات الترحيب."
+            : "❌ An error occurred while saving the welcome settings.",
+        ephemeral: true,
+      });
     }
   },
 };
