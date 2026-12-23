@@ -1,9 +1,11 @@
+
 import {
+  BaseGuildTextChannel,
   EmbedBuilder,
   Events,
   Message,
   MessageFlags,
-  TextChannel,
+  ThreadChannel,
   TextDisplayBuilder,
   type Client,
 } from "discord.js";
@@ -242,6 +244,31 @@ function convertToComponentsV2(
   return converted;
 }
 
+function installChannelSendPolicy(
+  prototype: any,
+): void {
+  const originalSend = prototype.send;
+
+  if (typeof originalSend !== "function") {
+    return;
+  }
+
+  prototype.send = function (
+    payload: any,
+    ...args: any[]
+  ) {
+    return originalSend.call(
+      this,
+      convertToComponentsV2(
+        payload,
+        this.guildId ?? this.guild?.id,
+        false,
+      ),
+      ...args,
+    );
+  };
+}
+
 let installed = false;
 
 export function installEmbedPolicy(
@@ -254,32 +281,19 @@ export function installEmbedPolicy(
   installed = true;
 
   /*
-   * اعتراض channel.send
+   * قنوات النص والإعلانات.
+   * BaseGuildTextChannel يغطي النوعين.
    */
-  const textChannelPrototype =
-    TextChannel.prototype as any;
+  installChannelSendPolicy(
+    BaseGuildTextChannel.prototype,
+  );
 
-  const originalChannelSend =
-    textChannelPrototype.send;
-
-  if (
-    typeof originalChannelSend === "function"
-  ) {
-    textChannelPrototype.send = function (
-      payload: any,
-      ...args: any[]
-    ) {
-      return originalChannelSend.call(
-        this,
-        convertToComponentsV2(
-          payload,
-          this.guildId ?? this.guild?.id,
-          false,
-        ),
-        ...args,
-      );
-    };
-  }
+  /*
+   * الـThreads لها prototype مستقل.
+   */
+  installChannelSendPolicy(
+    ThreadChannel.prototype,
+  );
 
   /*
    * اعتراض message.edit
