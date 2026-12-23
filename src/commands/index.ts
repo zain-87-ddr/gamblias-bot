@@ -9,6 +9,7 @@ import { setupAutoRoleCommand } from "./setup-autorole.ts";
 import { permissionsCommand } from "./permissions.ts";
 import { embedCommand } from "./embed.js";
 import { welcomeCommand } from "./welcome.ts";
+import { ticketPanelEditCommand } from "./ticket-panel-edit.ts";
 
 export const commands: BotCommand[] = [
   setupCommand,
@@ -19,4 +20,5 @@ export const commands: BotCommand[] = [
   permissionsCommand,
   embedCommand,
   welcomeCommand,
+  ticketPanelEditCommand,
 ];
