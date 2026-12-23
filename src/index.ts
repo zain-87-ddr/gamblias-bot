@@ -40,11 +40,8 @@ import { registerTimeoutSystem } from "./timeouts/index.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { registerWarningSystem } from "./warnings/index.ts";
 
-import {
-  giveAutoRole,
-  giveAutoRoleToExistingMembers,
-  setAutoRole,
-} from "./autorole/autorole.ts";
+import { giveAutoRole } from "./autorole/autorole.ts";
+import { handleAutoRoleInteraction } from "./autorole/autorole-interactions.ts";
 
 import {
   handleTicketButton,
@@ -52,10 +49,7 @@ import {
   TICKET_REMOVE_MEMBER_MENU,
 } from "./tickets/ticketInteractions.ts";
 
-import {
-  handlePermissionsInteraction,
-  hasBotPermission,
-} from "./permissions/permissions.ts";
+import { handlePermissionsInteraction } from "./permissions/permissions.ts";
 
 const client = new Client({
   intents: [
@@ -127,10 +121,7 @@ client.on(Events.MessageDelete, async (message) => {
   try {
     if (!message.guild || message.author?.bot) return;
 
-    await sendMessageDeleteLog(
-      message.guild,
-      message,
-    );
+    await sendMessageDeleteLog(message.guild, message);
   } catch (error) {
     console.error("Message delete log error:", error);
   }
@@ -487,7 +478,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   /*
    * Ticket User Select Menus
-   * Includes both adding and removing members.
    */
 
   if (interaction.isUserSelectMenu()) {
@@ -522,114 +512,18 @@ client.on(Events.InteractionCreate, async (interaction) => {
     interaction.isRoleSelectMenu() &&
     interaction.customId === "autorole_select"
   ) {
-    if (!interaction.guild) {
-      await interaction.reply({
-        content: "❌ الأمر ده لازم يتستخدم داخل السيرفر.",
-        ephemeral: true,
-      });
-      return;
+    try {
+      await handleAutoRoleInteraction(interaction);
+    } catch (error) {
+      console.error("AutoRole interaction error:", error);
+
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply({
+          content: "An error occurred while setting up Auto Role.",
+          ephemeral: true,
+        });
+      }
     }
-
-    if (!interaction.member) {
-      await interaction.reply({
-        content: "❌ مش قادر أحدد العضو.",
-        ephemeral: true,
-      });
-      return;
-    }
-
-    if (
-      !hasBotPermission(
-        interaction.guild.id,
-        interaction.member,
-        "roles.autorole",
-      )
-    ) {
-      await interaction.reply({
-        content: "❌ مش مسموح لك تستخدم Permission **Auto Role**.",
-        ephemeral: true,
-      });
-      return;
-    }
-
-    const roleId = interaction.values[0];
-    const role = interaction.guild.roles.cache.get(roleId);
-
-    if (!role) {
-      await interaction.update({
-        content: "❌ مش قادر ألاقي الرول دي.",
-        components: [],
-      });
-      return;
-    }
-
-    const botMember = interaction.guild.members.me;
-
-    if (!botMember) {
-      await interaction.update({
-        content: "❌ مش قادر أحدد صلاحيات البوت.",
-        components: [],
-      });
-      return;
-    }
-
-    if (role.id === interaction.guild.id) {
-      await interaction.update({
-        content: "❌ مينفعش تستخدم @everyone كـAuto Role.",
-        components: [],
-      });
-      return;
-    }
-
-    if (role.managed) {
-      await interaction.update({
-        content: "❌ الرول دي Managed ومينفعش البوت يديها للأعضاء.",
-        components: [],
-      });
-      return;
-    }
-
-    if (role.position >= botMember.roles.highest.position) {
-      await interaction.update({
-        content: "❌ البوت مينفعش يدي الرول دي لأن الرول أعلى من أو مساوية لأعلى رول عند البوت.",
-        components: [],
-      });
-      return;
-    }
-
-    setAutoRole(interaction.guild, role);
-
-    await interaction.update({
-      content:
-        `⏳ جاري إعطاء ${role} كـ **Auto Role** للأعضاء الموجودين حاليًا...\n\n` +
-        "ممكن العملية تاخد شوية وقت لو السيرفر فيه أعضاء كتير.",
-      components: [],
-    });
-
-    const result = await giveAutoRoleToExistingMembers(
-      interaction.guild,
-      role,
-    );
-
-    if (!result) {
-      await interaction.editReply({
-        content:
-          `❌ حصل خطأ أثناء إعطاء ${role} للأعضاء الموجودين.\n\n` +
-          "الـAuto Role اتحدد، والأعضاء الجدد هياخدوه تلقائيًا.",
-        components: [],
-      });
-      return;
-    }
-
-    await interaction.editReply({
-      content:
-        `✅ تم تحديد ${role} كـ **Auto Role**.\n\n` +
-        `👥 تم إعطاء الرول لـ **${result.addedCount}** عضو موجود حاليًا.\n` +
-        `⏭️ تم تخطي **${result.skippedCount}** عضو لأن الرول موجودة عندهم بالفعل أو لا يمكن إعطاؤها.\n` +
-        `❌ فشل إعطاء الرول لـ **${result.failedCount}** عضو.\n\n` +
-        "👤 أي عضو جديد يدخل السيرفر هياخد الرول تلقائيًا.",
-      components: [],
-    });
 
     return;
   }
