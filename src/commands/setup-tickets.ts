@@ -11,9 +11,6 @@ export const setupTicketsCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("setup-tickets")
     .setDescription("Send the Ticket System panel.")
-    .setDescriptionLocalizations({
-      ar: "إرسال لوحة نظام التذاكر.",
-    })
     .setDefaultMemberPermissions(
       PermissionFlagsBits.Administrator.toString(),
     ),
