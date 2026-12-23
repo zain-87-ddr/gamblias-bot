@@ -1,4 +1,3 @@
-
 import {
   RoleSelectMenuBuilder,
   ActionRowBuilder,
@@ -8,6 +7,7 @@ import {
 
 import type { BotCommand } from "../types/command.js";
 import { hasBotPermission } from "../permissions/permissions.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
 
 export const setupAutoRoleCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -17,15 +17,22 @@ export const setupAutoRoleCommand: BotCommand = {
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guild) {
       await interaction.reply({
-        content: "❌ الأمر ده لازم يتستخدم داخل السيرفر.",
+        content: "This command must be used inside a server.",
         ephemeral: true,
       });
       return;
     }
 
+    const language = await getGuildTextLanguage(interaction.guild.id);
+    const t = (ar: string, en: string) =>
+      language === "ar" ? ar : en;
+
     if (!interaction.member) {
       await interaction.reply({
-        content: "❌ مش قادر أحدد العضو.",
+        content: t(
+          "❌ مش قادر أحدد العضو.",
+          "❌ Could not identify the member.",
+        ),
         ephemeral: true,
       });
       return;
@@ -39,8 +46,10 @@ export const setupAutoRoleCommand: BotCommand = {
       )
     ) {
       await interaction.reply({
-        content:
+        content: t(
           "❌ مش مسموح لك تستخدم Permission **Auto Role**.",
+          "❌ You are not allowed to use the **Auto Role** permission.",
+        ),
         ephemeral: true,
       });
       return;
@@ -48,7 +57,12 @@ export const setupAutoRoleCommand: BotCommand = {
 
     const menu = new RoleSelectMenuBuilder()
       .setCustomId("autorole_select")
-      .setPlaceholder("🎭 اختار الرول اللي هتكون Auto Role");
+      .setPlaceholder(
+        t(
+          "اختار الرتبة التلقائية",
+          "Choose the automatic role",
+        ),
+      );
 
     const row =
       new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
@@ -56,9 +70,22 @@ export const setupAutoRoleCommand: BotCommand = {
       );
 
     await interaction.reply({
-      content:
-        "⚙️ **إعداد Auto Role**\n\n" +
-        "اختار الرول اللي عايز البوت يديها تلقائيًا لأي عضو جديد يدخل السيرفر.",
+      content: t(
+        [
+          "⚙️ **إعداد الرتبة التلقائية**",
+          "",
+          "اختار الرتبة اللي البوت هيديها تلقائيًا لأي عضو جديد يدخل السيرفر.",
+          "",
+          "الاختيار بيتحفظ تلقائيًا، وهيفضل موجود بعد إعادة تشغيل البوت.",
+        ].join("\n"),
+        [
+          "⚙️ **Auto Role Setup**",
+          "",
+          "Choose the role the bot will automatically give to every new member who joins the server.",
+          "",
+          "Your selection is saved automatically and remains after bot restarts.",
+        ].join("\n"),
+      ),
       components: [row],
       ephemeral: true,
     });
