@@ -13,6 +13,12 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import {
+  localizeModerationEmbed,
+  localizeModerationText,
+} from "../i18n/moderation.ts";
+import type { GuildLanguage } from "../settings/guild-settings.ts";
 
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000;
@@ -32,9 +38,11 @@ async function reply(
   message: Message,
   content: string,
 ) {
+  const language = await getGuildTextLanguage(message.guild!.id);
+
   await sendTemporaryReply(
     message,
-    content,
+    localizeModerationText(content, language),
   );
 }
 
@@ -81,26 +89,28 @@ function timeoutEmbed(
 function formatDuration(
   value: number,
   unit: "m" | "h" | "d",
+  language: GuildLanguage,
 ) {
   if (unit === "m") {
-    return value === 1
-      ? "دقيقة واحدة"
-      : `${value} دقائق`;
+    return language === "ar"
+      ? (value === 1 ? "دقيقة واحدة" : `${value} دقائق`)
+      : `${value} ${value === 1 ? "minute" : "minutes"}`;
   }
 
   if (unit === "h") {
-    return value === 1
-      ? "ساعة واحدة"
-      : `${value} ساعات`;
+    return language === "ar"
+      ? (value === 1 ? "ساعة واحدة" : `${value} ساعات`)
+      : `${value} ${value === 1 ? "hour" : "hours"}`;
   }
 
-  return value === 1
-    ? "يوم واحد"
-    : `${value} أيام`;
+  return language === "ar"
+    ? (value === 1 ? "يوم واحد" : `${value} أيام`)
+    : `${value} ${value === 1 ? "day" : "days"}`;
 }
 
 function parseDuration(
   input: string,
+  language: GuildLanguage,
 ): ParsedDuration | null {
   const firstToken =
     input.split(/\s+/, 1)[0] ?? "";
@@ -115,7 +125,7 @@ function parseDuration(
 
     return {
       durationMs: DEFAULT_TIMEOUT_MS,
-      label: "5 دقائق",
+      label: language === "ar" ? "5 دقائق" : "5 minutes",
     };
   }
 
@@ -146,7 +156,7 @@ function parseDuration(
 
   return {
     durationMs,
-    label: formatDuration(value, unit),
+    label: formatDuration(value, unit, language),
   };
 }
 
@@ -233,8 +243,7 @@ async function handleTimeout(
   const input = await getLocalizedCommandRemainder(
     message.guild.id,
     message.content,
-    "تايم",
-    "t",
+    "timeout",
   );
 
   if (input === null) {
@@ -242,6 +251,7 @@ async function handleTimeout(
   }
 
   const moderator = message.member;
+  const language = await getGuildTextLanguage(message.guild.id);
 
   if (
     !hasBotPermission(
@@ -277,7 +287,7 @@ async function handleTimeout(
   }
 
   const parsedDuration =
-    parseDuration(targetInput);
+    parseDuration(targetInput, language);
 
   if (!parsedDuration) {
     await reply(
@@ -374,21 +384,24 @@ async function handleTimeout(
     reasonInput,
   );
 
-  const embed = applyEmbedStyle(
-    message.guild.id,
-    "timeout",
-    timeoutEmbed(
-      target,
-      moderator,
-      parsedDuration.label,
-      reasonInput,
+  const embed = localizeModerationEmbed(
+    applyEmbedStyle(
+      message.guild.id,
+      "timeout",
+      timeoutEmbed(
+        target,
+        moderator,
+        parsedDuration.label,
+        reasonInput,
+      ),
+      {
+        member: target.toString(),
+        moderator: moderator.toString(),
+        reason: reasonInput,
+        duration: parsedDuration.label,
+      },
     ),
-    {
-      member: target.toString(),
-      moderator: moderator.toString(),
-      reason: reasonInput,
-      duration: parsedDuration.label,
-    },
+    language,
   );
 
   const undoRow = createUndoRow({
@@ -424,8 +437,7 @@ export function registerTimeoutSystem(
           const input = await getLocalizedCommandRemainder(
             message.guild.id,
             message.content,
-            "تايم",
-            "t",
+            "timeout",
           );
 
           if (input !== null) {
