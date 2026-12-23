@@ -43,11 +43,9 @@ import {
 } from "./ticket-store.ts";
 
 import { createTicketTranscript } from "./ticket-transcript.ts";
-
 import type { GuildLanguage } from "../settings/guild-settings.ts";
 
-export const TICKET_REMOVE_MEMBER_MENU =
-  "ticket_remove_member_menu";
+export const TICKET_REMOVE_MEMBER_MENU = "ticket_remove_member_menu";
 
 const pendingTicketTypes = new Map<string, string>();
 
@@ -58,96 +56,94 @@ function pendingKey(guildId: string, userId: string) {
 function getMessages(language: GuildLanguage) {
   if (language === "ar") {
     return {
-      chooseType: "🎫 اختار نوع التذكرة من القائمة بالأسفل.",
-      chooseLanguage: "🌐 اختار اللغة اللي تحب تستخدمها داخل التذكرة.",
-      permission: "❌ مش مسموح لك تستخدم صلاحية إدارة التذاكر.",
-      claimed: (user: string) => `🙋 **تم استلام التذكرة بواسطة ${user}.**`,
-      unclaimed: "↩️ **تم إلغاء استلام التذكرة.**",
-      alreadyClaimed: (user: string) => `⚠️ التذكرة مستلمة بالفعل بواسطة ${user}.`,
-      manageMembers: "👥 اختار العملية المطلوبة لإدارة أعضاء التذكرة.",
-      addMember: "👤 اختار العضو اللي عايز تضيفه للتذكرة.",
-      removeMember: "👤 اختار العضو اللي عايز تشيله من التذكرة.",
-      confirmClose: "🔒 هل أنت متأكد من إغلاق التذكرة؟",
+      chooseType: "اختار نوع التذكرة من القائمة بالأسفل.",
+      chooseLanguage: "اختار اللغة اللي تحب تستخدمها داخل التذكرة.",
+      permission: "مش مسموح لك تستخدم صلاحية إدارة التذاكر.",
+      claimed: (user: string) => `**تم استلام التذكرة بواسطة ${user}.**`,
+      unclaimed: "**تم إلغاء استلام التذكرة.**",
+      alreadyClaimed: (user: string) => `التذكرة مستلمة بالفعل بواسطة ${user}.`,
+      manageMembers: "اختار العملية المطلوبة لإدارة أعضاء التذكرة.",
+      addMember: "اختار العضو اللي عايز تضيفه للتذكرة.",
+      removeMember: "اختار العضو اللي عايز تشيله من التذكرة.",
+      confirmClose: "هل أنت متأكد من إغلاق التذكرة؟",
       confirm: "تأكيد الإغلاق",
       cancel: "إلغاء",
-      cancelled: "❌ تم إلغاء العملية.",
-      closing: "🔒 جاري إغلاق التذكرة وحفظ المحادثة...",
-      closed: "🔒 **التذكرة مغلقة.**",
-      reopened: "🔓 **تم إعادة فتح التذكرة.**",
-      reopenError: "❌ حصل خطأ أثناء إعادة فتح التذكرة.",
-      deleteConfirm: "🗑️ هل أنت متأكد إنك عايز تحذف التذكرة نهائيًا؟",
-      deleted: "🗑️ جاري حذف التذكرة...",
-      deleteError: "❌ حصل خطأ أثناء حذف التذكرة.",
-      closedTicket: "❌ التذكرة مغلقة. لازم تعيد فتحها الأول.",
+      cancelled: "تم إلغاء العملية.",
+      closed: "**التذكرة مغلقة.**",
+      reopened: "**تم إعادة فتح التذكرة.**",
+      reopenError: "حصل خطأ أثناء إعادة فتح التذكرة.",
+      deleteConfirm: "هل أنت متأكد إنك عايز تحذف التذكرة نهائيًا؟",
+      deleted: "جاري حذف التذكرة...",
+      deleteError: "حصل خطأ أثناء حذف التذكرة.",
+      closedTicket: "التذكرة مغلقة. لازم تعيد فتحها الأول.",
       closedLog: "تم إغلاق تذكرة",
       reopenedLog: "تم إعادة فتح تذكرة",
       deletedLog: "تم حذف تذكرة",
-      unknownType: "❌ نوع التذكرة غير معروف.",
-      created: (channel: string) => `✅ تم إنشاء التذكرة: ${channel}`,
-      duplicate: (channel: string) => `⚠️ عندك تذكرة مفتوحة بالفعل: ${channel}`,
-      createError: "❌ حصل خطأ أثناء إنشاء التذكرة.",
-      notFound: "❌ مش قادر أوصل للتذكرة.",
-      added: (user: string) => `✅ تم إضافة ${user} للتذكرة.`,
-      removed: (user: string) => `✅ تم إزالة ${user} من التذكرة.`,
+      unknownType: "نوع التذكرة غير معروف.",
+      created: (channel: string) => `تم إنشاء التذكرة: ${channel}`,
+      duplicate: (channel: string) => `عندك تذكرة مفتوحة بالفعل: ${channel}`,
+      createError: "حصل خطأ أثناء إنشاء التذكرة.",
+      notFound: "مش قادر أوصل للتذكرة.",
+      added: (user: string) => `تم إضافة ${user} للتذكرة.`,
+      removed: (user: string) => `تم إزالة ${user} من التذكرة.`,
       addedNotice: (user: string, moderator: string) =>
-        `➕ تم إضافة ${user} للتذكرة بواسطة ${moderator}.`,
+        `تم إضافة ${user} للتذكرة بواسطة ${moderator}.`,
       removedNotice: (user: string, moderator: string) =>
-        `➖ تم إزالة ${user} من التذكرة بواسطة ${moderator}.`,
-      addError: "❌ حصل خطأ أثناء إضافة العضو.",
-      removeError: "❌ حصل خطأ أثناء إزالة العضو.",
-      cannotRemoveOwner: "❌ مينفعش تشيل صاحب التذكرة من تذكرته.",
-      ownerOnlyClose: "❌ صاحب التذكرة أو فريق الإدارة فقط يقدر يقفل التذكرة.",
-      notTicket: "❌ القناة دي مش تذكرة مسجلة.",
-      closeFailed: "❌ حصل خطأ أثناء إغلاق التذكرة.",
-      transcriptSaved: "📄 تم حفظ نسخة المحادثة في قناة اللوج أو داخل التذكرة.",
-      transcriptFailed: "⚠️ تعذر إنشاء نسخة المحادثة.",
+        `تم إزالة ${user} من التذكرة بواسطة ${moderator}.`,
+      addError: "حصل خطأ أثناء إضافة العضو.",
+      removeError: "حصل خطأ أثناء إزالة العضو.",
+      cannotRemoveOwner: "مينفعش تشيل صاحب التذكرة من تذكرته.",
+      ownerOnlyClose: "صاحب التذكرة أو فريق الإدارة فقط يقدر يقفل التذكرة.",
+      notTicket: "القناة دي مش تذكرة مسجلة.",
+      closeFailed: "حصل خطأ أثناء إغلاق التذكرة.",
+      transcriptSaved: "تم حفظ نسخة المحادثة في قناة اللوج أو داخل التذكرة.",
+      transcriptFailed: "تعذر إنشاء نسخة المحادثة.",
     };
   }
 
   return {
-    chooseType: "🎫 Choose a ticket type from the menu below.",
-    chooseLanguage: "🌐 Choose the language you want to use inside this ticket.",
-    permission: "❌ You don't have permission to manage tickets.",
-    claimed: (user: string) => `🙋 **This ticket was claimed by ${user}.**`,
-    unclaimed: "↩️ **Ticket claim has been removed.**",
-    alreadyClaimed: (user: string) => `⚠️ This ticket is already claimed by ${user}.`,
-    manageMembers: "👥 Choose the member management action.",
-    addMember: "👤 Choose the member you want to add to this ticket.",
-    removeMember: "👤 Choose the member you want to remove from this ticket.",
-    confirmClose: "🔒 Are you sure you want to close this ticket?",
+    chooseType: "Choose a ticket type from the menu below.",
+    chooseLanguage: "Choose the language you want to use inside this ticket.",
+    permission: "You don't have permission to manage tickets.",
+    claimed: (user: string) => `**This ticket was claimed by ${user}.**`,
+    unclaimed: "**Ticket claim has been removed.**",
+    alreadyClaimed: (user: string) => `This ticket is already claimed by ${user}.`,
+    manageMembers: "Choose the member management action.",
+    addMember: "Choose the member you want to add to this ticket.",
+    removeMember: "Choose the member you want to remove from this ticket.",
+    confirmClose: "Are you sure you want to close this ticket?",
     confirm: "Confirm Close",
     cancel: "Cancel",
-    cancelled: "❌ The operation was cancelled.",
-    closing: "🔒 Closing ticket and saving the transcript...",
-    closed: "🔒 **This ticket is closed.**",
-    reopened: "🔓 **Ticket reopened.**",
-    reopenError: "❌ An error occurred while reopening the ticket.",
-    deleteConfirm: "🗑️ Are you sure you want to permanently delete this ticket?",
-    deleted: "🗑️ Deleting ticket...",
-    deleteError: "❌ An error occurred while deleting the ticket.",
-    closedTicket: "❌ This ticket is closed. Reopen it first.",
+    cancelled: "The operation was cancelled.",
+    closed: "**This ticket is closed.**",
+    reopened: "**Ticket reopened.**",
+    reopenError: "An error occurred while reopening the ticket.",
+    deleteConfirm: "Are you sure you want to permanently delete this ticket?",
+    deleted: "Deleting ticket...",
+    deleteError: "An error occurred while deleting the ticket.",
+    closedTicket: "This ticket is closed. Reopen it first.",
     closedLog: "Ticket Closed",
     reopenedLog: "Ticket Reopened",
     deletedLog: "Ticket Deleted",
-    unknownType: "❌ Unknown ticket type.",
-    created: (channel: string) => `✅ Ticket created: ${channel}`,
-    duplicate: (channel: string) => `⚠️ You already have an open ticket: ${channel}`,
-    createError: "❌ An error occurred while creating the ticket.",
-    notFound: "❌ I couldn't find this ticket.",
-    added: (user: string) => `✅ Added ${user} to the ticket.`,
-    removed: (user: string) => `✅ Removed ${user} from the ticket.`,
+    unknownType: "Unknown ticket type.",
+    created: (channel: string) => `Ticket created: ${channel}`,
+    duplicate: (channel: string) => `You already have an open ticket: ${channel}`,
+    createError: "An error occurred while creating the ticket.",
+    notFound: "I couldn't find this ticket.",
+    added: (user: string) => `Added ${user} to the ticket.`,
+    removed: (user: string) => `Removed ${user} from the ticket.`,
     addedNotice: (user: string, moderator: string) =>
-      `➕ ${user} was added to the ticket by ${moderator}.`,
+      `${user} was added to the ticket by ${moderator}.`,
     removedNotice: (user: string, moderator: string) =>
-      `➖ ${user} was removed from the ticket by ${moderator}.`,
-    addError: "❌ An error occurred while adding the member.",
-    removeError: "❌ An error occurred while removing the member.",
-    cannotRemoveOwner: "❌ You cannot remove the ticket owner.",
-    ownerOnlyClose: "❌ Only the ticket owner or staff can close this ticket.",
-    notTicket: "❌ This channel is not a registered ticket.",
-    closeFailed: "❌ An error occurred while closing the ticket.",
-    transcriptSaved: "📄 The transcript was saved to the log channel or inside the ticket.",
-    transcriptFailed: "⚠️ The transcript could not be generated.",
+      `${user} was removed from the ticket by ${moderator}.`,
+    addError: "An error occurred while adding the member.",
+    removeError: "An error occurred while removing the member.",
+    cannotRemoveOwner: "You cannot remove the ticket owner.",
+    ownerOnlyClose: "Only the ticket owner or staff can close this ticket.",
+    notTicket: "This channel is not a registered ticket.",
+    closeFailed: "An error occurred while closing the ticket.",
+    transcriptSaved: "The transcript was saved to the log channel or inside the ticket.",
+    transcriptFailed: "The transcript could not be generated.",
   };
 }
 
@@ -159,11 +155,8 @@ async function hasTicketPermission(member: GuildMember) {
     member.roles.cache.has(config.staffRoleId!);
 
   return (
-    hasBotPermission(
-      member.guild.id,
-      member,
-      "management.tickets",
-    ) || hasManagerRole
+    hasBotPermission(member.guild.id, member, "management.tickets") ||
+    hasManagerRole
   );
 }
 
@@ -183,7 +176,7 @@ async function getTicketTextChannel(
 }
 
 async function writeTicketLog(
-  guild: ButtonInteraction["guild"] & {},
+  guild: NonNullable<ButtonInteraction["guild"]>,
   action: string,
   channel: TextChannel,
   ownerId?: string,
@@ -208,15 +201,12 @@ function createRemoveMemberMenu(language: GuildLanguage) {
   const menu = new UserSelectMenuBuilder()
     .setCustomId(TICKET_REMOVE_MEMBER_MENU)
     .setPlaceholder(
-      language === "ar"
-        ? "👤 اختار العضو المراد إزالته"
-        : "👤 Choose a member to remove",
+      language === "ar" ? "اختار العضو المراد إزالته" : "Choose a member to remove",
     )
     .setMinValues(1)
     .setMaxValues(1);
 
-  return new ActionRowBuilder<UserSelectMenuBuilder>()
-    .addComponents(menu);
+  return new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(menu);
 }
 
 async function saveTranscript(
@@ -235,19 +225,18 @@ async function saveTranscript(
     if (logChannel?.type === ChannelType.GuildText) {
       await logChannel.send({
         content: language === "ar"
-          ? `📄 نسخة محادثة ${channel} بعد إغلاقها بواسطة ${actor}.`
-          : `📄 Transcript for ${channel}, closed by ${actor}.`,
+          ? `نسخة محادثة ${channel} بعد إغلاقها بواسطة ${actor}.`
+          : `Transcript for ${channel}, closed by ${actor}.`,
         files: [transcript],
       });
-
       return;
     }
   }
 
   await channel.send({
     content: language === "ar"
-      ? `📄 نسخة المحادثة قبل الإغلاق — بواسطة ${actor}.`
-      : `📄 Ticket transcript before closing — by ${actor}.`,
+      ? `نسخة المحادثة قبل الإغلاق — بواسطة ${actor}.`
+      : `Ticket transcript before closing — by ${actor}.`,
     files: [transcript],
   });
 }
@@ -266,11 +255,7 @@ async function closeTicket(
 
   try {
     try {
-      await saveTranscript(
-        channel,
-        language,
-        interaction.user.toString(),
-      );
+      await saveTranscript(channel, language, interaction.user.toString());
       transcriptSaved = true;
     } catch (error) {
       console.error("Could not save ticket transcript:", error);
@@ -296,9 +281,7 @@ async function closeTicket(
       channel,
       ownerId,
       interaction.user.toString(),
-      transcriptSaved
-        ? "Transcript saved."
-        : "Transcript could not be saved.",
+      transcriptSaved ? "Transcript saved." : "Transcript could not be saved.",
     );
 
     await interaction.followUp({
@@ -317,9 +300,7 @@ async function closeTicket(
   }
 }
 
-export async function handleTicketButton(
-  interaction: ButtonInteraction,
-) {
+export async function handleTicketButton(interaction: ButtonInteraction) {
   if (!interaction.guild) return;
 
   const guild = interaction.guild;
@@ -391,13 +372,11 @@ export async function handleTicketButton(
       const confirmButton = new ButtonBuilder()
         .setCustomId("ticket_close_confirm")
         .setLabel(messages.confirm)
-        .setEmoji("✅")
         .setStyle(ButtonStyle.Danger);
 
       const cancelButton = new ButtonBuilder()
         .setCustomId("ticket_close_cancel")
         .setLabel(messages.cancel)
-        .setEmoji("❌")
         .setStyle(ButtonStyle.Secondary);
 
       await interaction.reply({
@@ -421,12 +400,7 @@ export async function handleTicketButton(
       return;
     }
 
-    await closeTicket(
-      interaction,
-      channel,
-      language,
-      ticket.ownerId,
-    );
+    await closeTicket(interaction, channel, language, ticket.ownerId);
     return;
   }
 
@@ -476,9 +450,7 @@ export async function handleTicketButton(
     if (latestTicket.claimedBy) {
       if (latestTicket.claimedBy !== interaction.user.id) {
         await interaction.reply({
-          content: messages.alreadyClaimed(
-            `<@${latestTicket.claimedBy}>`,
-          ),
+          content: messages.alreadyClaimed(`<@${latestTicket.claimedBy}>`),
           ephemeral: true,
         });
         return;
@@ -511,9 +483,7 @@ export async function handleTicketButton(
 
     await interaction.update({
       content: messages.claimed(interaction.user.toString()),
-      components: [
-        createTicketButtons(language, interaction.user.id),
-      ],
+      components: [createTicketButtons(language, interaction.user.id)],
     });
 
     await writeTicketLog(
@@ -536,9 +506,7 @@ export async function handleTicketButton(
 }
 
 export async function handleTicketSelectMenu(
-  interaction:
-    | StringSelectMenuInteraction
-    | UserSelectMenuInteraction,
+  interaction: StringSelectMenuInteraction | UserSelectMenuInteraction,
 ) {
   if (!interaction.guild) return;
 
@@ -561,9 +529,7 @@ export async function handleTicketSelectMenu(
 
     if (managementActions.includes(selectedValue)) {
       const channel = await getTicketTextChannel(interaction);
-      const ticket = channel
-        ? await getTicketRecord(channel.id)
-        : null;
+      const ticket = channel ? await getTicketRecord(channel.id) : null;
 
       if (!channel || !ticket) {
         const language = await getGuildLanguageOrDefault(guild.id);
@@ -755,10 +721,7 @@ export async function handleTicketSelectMenu(
 
       try {
         const member = await guild.members.fetch(interaction.user.id);
-        const existing = await findOpenTicketByOwner(
-          guild.id,
-          member.id,
-        );
+        const existing = await findOpenTicketByOwner(guild.id, member.id);
 
         if (existing) {
           const existingChannel = await guild.channels.fetch(
