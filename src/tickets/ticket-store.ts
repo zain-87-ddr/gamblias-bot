@@ -1,4 +1,3 @@
-
 import {
   mkdir,
   readFile,
@@ -33,6 +32,7 @@ export type TicketGuildConfig = {
   categoryId?: string;
   staffRoleId?: string;
   panelChannelId?: string;
+  logChannelId?: string;
   updatedAt?: number;
 };
 
@@ -111,11 +111,7 @@ async function loadLegacyLanguages(
 
       if (existing) {
         existing.language = language;
-        continue;
       }
-
-      // Preserve old ticket-language records until their
-      // full metadata is available from the ticket channel.
     }
   } catch (error) {
     if (
@@ -154,6 +150,9 @@ async function loadStore(): Promise<TicketStoreData> {
             : {}),
           ...(typeof rawConfig.panelChannelId === "string"
             ? { panelChannelId: rawConfig.panelChannelId }
+            : {}),
+          ...(typeof rawConfig.logChannelId === "string"
+            ? { logChannelId: rawConfig.logChannelId }
             : {}),
           ...(typeof rawConfig.updatedAt === "number"
             ? { updatedAt: rawConfig.updatedAt }
@@ -334,11 +333,7 @@ export function deleteTicketLanguage(
   channelId: string,
 ): Promise<void> {
   return updateStore((store) => {
-    const ticket = store.tickets[channelId];
-
-    if (ticket) {
-      delete store.tickets[channelId];
-    }
+    delete store.tickets[channelId];
   });
 }
 
