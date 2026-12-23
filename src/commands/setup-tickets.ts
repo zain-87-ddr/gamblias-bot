@@ -1,5 +1,5 @@
-
 import {
+  ChannelType,
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from "discord.js";
@@ -20,6 +20,20 @@ export const setupTicketsCommand: BotCommand = {
         .setDescription("Role responsible for managing tickets.")
         .setRequired(true),
     )
+    .addChannelOption((option) =>
+      option
+        .setName("category")
+        .setDescription("Category where new tickets will be created.")
+        .addChannelTypes(ChannelType.GuildCategory)
+        .setRequired(false),
+    )
+    .addChannelOption((option) =>
+      option
+        .setName("log_channel")
+        .setDescription("Channel where ticket logs will be sent.")
+        .addChannelTypes(ChannelType.GuildText)
+        .setRequired(false),
+    )
     .setDefaultMemberPermissions(
       PermissionFlagsBits.Administrator,
     ),
@@ -37,6 +51,8 @@ export const setupTicketsCommand: BotCommand = {
 
     const language = await getGuildLanguageOrDefault(guild.id);
     const managerRole = interaction.options.getRole("manager_role");
+    const category = interaction.options.getChannel("category");
+    const logChannel = interaction.options.getChannel("log_channel");
 
     if (!managerRole || managerRole.guild.id !== guild.id) {
       await interaction.reply({
@@ -48,11 +64,42 @@ export const setupTicketsCommand: BotCommand = {
       return;
     }
 
-    if (!interaction.channel?.isTextBased()) {
+    if (
+      category &&
+      category.type !== ChannelType.GuildCategory
+    ) {
       await interaction.reply({
         content: language === "ar"
-          ? "❌ مش قادر أرسل لوحة التذاكر في القناة دي."
-          : "❌ I can't send the ticket panel in this channel.",
+          ? "❌ اختار تصنيف قنوات صحيح."
+          : "❌ Select a valid channel category.",
+        ephemeral: true,
+      });
+      return;
+    }
+
+    if (
+      logChannel &&
+      logChannel.type !== ChannelType.GuildText
+    ) {
+      await interaction.reply({
+        content: language === "ar"
+          ? "❌ اختار قناة نصية صحيحة للسجلات."
+          : "❌ Select a valid text channel for logs.",
+        ephemeral: true,
+      });
+      return;
+    }
+
+    const panelChannel = interaction.channel;
+
+    if (
+      !panelChannel ||
+      panelChannel.type !== ChannelType.GuildText
+    ) {
+      await interaction.reply({
+        content: language === "ar"
+          ? "❌ استخدم الأمر داخل قناة نصية عادية لإرسال لوحة التذاكر."
+          : "❌ Use this command inside a regular text channel to send the ticket panel.",
         ephemeral: true,
       });
       return;
@@ -61,17 +108,43 @@ export const setupTicketsCommand: BotCommand = {
     await interaction.deferReply({ ephemeral: true });
 
     try {
-      await setTicketGuildConfig(guild.id, {
+      const config = await setTicketGuildConfig(guild.id, {
         staffRoleId: managerRole.id,
-        panelChannelId: interaction.channel.id,
+        panelChannelId: panelChannel.id,
+        ...(category ? { categoryId: category.id } : {}),
+        ...(logChannel ? { logChannelId: logChannel.id } : {}),
       });
 
-      await sendTicketPanel(interaction.channel as any);
+      await sendTicketPanel(panelChannel);
+
+      const categoryText = config.categoryId
+        ? `<#${config.categoryId}>`
+        : language === "ar"
+          ? "غير محدد"
+          : "Not configured";
+
+      const logText = config.logChannelId
+        ? `<#${config.logChannelId}>`
+        : language === "ar"
+          ? "سيتم استخدام قناة السجلات الافتراضية"
+          : "Default logging channel will be used";
 
       await interaction.editReply({
         content: language === "ar"
-          ? `✅ تم إعداد نظام التذاكر وإرسال اللوحة بنجاح.\n\n**رتبة مسؤول التذاكر:** ${managerRole}`
-          : `✅ The ticket system panel was configured and sent successfully.\n\n**Ticket Manager Role:** ${managerRole}`,
+          ? [
+              "✅ تم إعداد نظام التذاكر وإرسال اللوحة.",
+              "",
+              `**رتبة مسؤول التذاكر:** ${managerRole}`,
+              `**تصنيف التذاكر:** ${categoryText}`,
+              `**قناة سجلات التذاكر:** ${logText}`,
+            ].join("\n")
+          : [
+              "✅ The ticket system has been configured and the panel was sent.",
+              "",
+              `**Ticket Manager Role:** ${managerRole}`,
+              `**Ticket Category:** ${categoryText}`,
+              `**Ticket Log Channel:** ${logText}`,
+            ].join("\n"),
       });
     } catch (error) {
       console.error(
