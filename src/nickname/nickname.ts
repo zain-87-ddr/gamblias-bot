@@ -1,6 +1,8 @@
+
 import {
   EmbedBuilder,
   PermissionFlagsBits,
+  Events,
   type Client,
   type GuildMember,
   type Message,
@@ -29,7 +31,10 @@ function getTargetMember(message: Message): GuildMember | null {
   return null;
 }
 
-function getNickname(remainder: string, targetMember: GuildMember): string | null {
+function getNickname(
+  remainder: string,
+  targetMember: GuildMember,
+): string | null {
   const content = remainder
     .replace(new RegExp(`<@!?${targetMember.id}>`, "g"), "")
     .trim();
@@ -38,7 +43,7 @@ function getNickname(remainder: string, targetMember: GuildMember): string | nul
 }
 
 export function registerNicknameSystem(client: Client) {
-  client.on("messageCreate", async (message) => {
+  client.on(Events.MessageCreate, async (message) => {
     try {
       if (message.author.bot || !message.guild || !message.member) return;
 
@@ -51,14 +56,21 @@ export function registerNicknameSystem(client: Client) {
 
       if (remainder === null) return;
 
-      const language = await getGuildTextLanguage(message.guild.id);
+      const guild = message.guild;
+      const language = await getGuildTextLanguage(guild.id);
       const t = (ar: string, en: string) => language === "ar" ? ar : en;
 
-      if (!hasBotPermission(message.guild.id, message.member, "members.nickname")) {
+      if (
+        !hasBotPermission(
+          guild.id,
+          message.member,
+          "members.nickname",
+        )
+      ) {
         await message.reply({
           content: t(
-            "❌ مش مسموح لك تستخدم Permission **Nickname**.",
-            "❌ You are not allowed to use the **Nickname** permission.",
+            "مش مسموح لك تستخدم Permission **Nickname**.",
+            "You are not allowed to use the **Nickname** permission.",
           ),
         });
         return;
@@ -69,8 +81,8 @@ export function registerNicknameSystem(client: Client) {
       if (!targetMember) {
         await message.reply({
           content: t(
-            "❌ لازم تعمل **منشن للعضو** أو تعمل **Reply** على رسالته.\n\nمثال:\n`n @العضو الاسم الجديد`\n\nأو Reply:\n`n الاسم الجديد`",
-            "❌ You must **mention the member** or **reply** to their message.\n\nExample:\n`n @member new nickname`\n\nOr reply:\n`n new nickname`",
+            "لازم تعمل منشن للعضو أو تعمل Reply على رسالته.\n\nمثال:\n`n @العضو الاسم الجديد`\n\nأو Reply:\n`n الاسم الجديد`",
+            "You must mention the member or reply to their message.\n\nExample:\n`n @member new nickname`\n\nOr reply:\n`n new nickname`",
           ),
         });
         return;
@@ -81,8 +93,8 @@ export function registerNicknameSystem(client: Client) {
       if (!nickname) {
         await message.reply({
           content: t(
-            "❌ اكتب النيم الجديد بعد منشن العضو.\n\nمثال:\n`n @العضو الاسم الجديد`",
-            "❌ Enter the new nickname after mentioning the member.\n\nExample:\n`n @member new nickname`",
+            "اكتب النيم الجديد بعد منشن العضو.\n\nمثال:\n`n @العضو الاسم الجديد`",
+            "Enter the new nickname after mentioning the member.\n\nExample:\n`n @member new nickname`",
           ),
         });
         return;
@@ -91,20 +103,20 @@ export function registerNicknameSystem(client: Client) {
       if (nickname.length > 32) {
         await message.reply({
           content: t(
-            "❌ النيم مينفعش يكون أطول من **32 حرف**.",
-            "❌ The nickname cannot be longer than **32 characters**.",
+            "النيم مينفعش يكون أطول من **32 حرف**.",
+            "The nickname cannot be longer than **32 characters**.",
           ),
         });
         return;
       }
 
-      const botMember = message.guild.members.me;
+      const botMember = guild.members.me;
 
       if (!botMember) {
         await message.reply({
           content: t(
-            "❌ مش قادر أحدد صلاحيات البوت.",
-            "❌ Could not identify the bot's permissions.",
+            "مش قادر أحدد صلاحيات البوت.",
+            "Could not identify the bot's permissions.",
           ),
         });
         return;
@@ -113,54 +125,77 @@ export function registerNicknameSystem(client: Client) {
       if (!botMember.permissions.has(PermissionFlagsBits.ManageNicknames)) {
         await message.reply({
           content: t(
-            "❌ البوت محتاج صلاحية **Manage Nicknames** عشان يقدر يغير النيم.",
-            "❌ The bot needs **Manage Nicknames** permission to change nicknames.",
+            "البوت محتاج صلاحية **Manage Nicknames** عشان يقدر يغير النيم.",
+            "The bot needs **Manage Nicknames** permission to change nicknames.",
           ),
         });
         return;
       }
 
       if (
+        targetMember.id === guild.ownerId ||
         targetMember.id === botMember.id ||
         targetMember.roles.highest.position >= botMember.roles.highest.position
       ) {
         await message.reply({
           content: t(
-            "❌ مينفعش البوت يغير نيم العضو ده لأن رتبته أعلى من أو مساوية لأعلى رتبة عند البوت.",
-            "❌ The bot cannot change this member's nickname because their role is equal to or higher than the bot's highest role.",
+            "مينفعش البوت يغير نيم العضو ده بسبب ترتيب رتبته.",
+            "The bot cannot change this member's nickname because of their role hierarchy.",
           ),
         });
         return;
       }
 
-      const oldNickname = targetMember.nickname ?? targetMember.user.username;
+      const oldNickname =
+        targetMember.nickname ?? targetMember.user.username;
 
-      await targetMember.setNickname(
-        nickname,
-        `Changed by ${message.author.tag}`,
-      );
+      try {
+        await targetMember.setNickname(
+          nickname,
+          `Changed by ${message.author.tag}`,
+        );
+      } catch (error) {
+        console.error("[NicknameSystem] Could not change nickname:", error);
 
-      await sendNicknameLog(
-        message.guild,
-        targetMember.toString(),
-        oldNickname,
-        nickname,
-        message.member.toString(),
-      );
+        await message.reply({
+          content: t(
+            "فشل تغيير النيم. راجع صلاحيات البوت وترتيب الرتب.",
+            "Could not change the nickname. Check the bot's permissions and role hierarchy.",
+          ),
+        });
+        return;
+      }
+
+      try {
+        await sendNicknameLog(
+          guild,
+          targetMember.toString(),
+          oldNickname,
+          nickname,
+          message.member.toString(),
+        );
+      } catch (error) {
+        console.error("[NicknameSystem] Could not send nickname log:", error);
+      }
 
       const embed = applyEmbedStyle(
-        message.guild.id,
+        guild.id,
         "nickname",
         new EmbedBuilder()
           .setColor(0x5865f2)
-          .setTitle(t("✏️ تم تغيير النيم", "✏️ Nickname Changed"))
+          .setTitle(t("تم تغيير النيم", "Nickname Changed"))
           .setDescription(
             t(
-              `👤 **العضو:** ${targetMember}\n📝 **النيم القديم:** ${oldNickname}\n✨ **النيم الجديد:** ${nickname}\n🛡️ **بواسطة:** ${message.member}`,
-              `👤 **Member:** ${targetMember}\n📝 **Old nickname:** ${oldNickname}\n✨ **New nickname:** ${nickname}\n🛡️ **Moderator:** ${message.member}`,
+              `**العضو:** ${targetMember}\n**النيم القديم:** ${oldNickname}\n**النيم الجديد:** ${nickname}\n**بواسطة:** ${message.member}`,
+              `**Member:** ${targetMember}\n**Old nickname:** ${oldNickname}\n**New nickname:** ${nickname}\n**Moderator:** ${message.member}`,
             ),
           )
-          .setThumbnail(targetMember.displayAvatarURL({ extension: "png", size: 256 }))
+          .setThumbnail(
+            targetMember.displayAvatarURL({
+              extension: "png",
+              size: 256,
+            }),
+          )
           .setTimestamp()
           .setFooter({
             text: t("نظام تغيير الأسماء", "Nickname System"),
@@ -182,9 +217,9 @@ export function registerNicknameSystem(client: Client) {
 
         await message.reply({
           content: language === "ar"
-            ? "❌ حصل خطأ أثناء تغيير النيم."
-            : "❌ An error occurred while changing the nickname.",
-        });
+            ? "حصل خطأ أثناء تغيير النيم."
+            : "An error occurred while changing the nickname.",
+        }).catch(() => {});
       }
     }
   });
