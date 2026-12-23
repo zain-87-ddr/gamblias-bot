@@ -16,6 +16,11 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import {
+  localizeModerationEmbed,
+  localizeModerationText,
+} from "../i18n/moderation.ts";
 
 import {
   addWarning,
@@ -87,7 +92,12 @@ async function reply(
   message: Message,
   content: string,
 ) {
-  await sendTemporaryReply(message, content);
+  const language = await getGuildTextLanguage(message.guild!.id);
+
+  await sendTemporaryReply(
+    message,
+    localizeModerationText(content, language),
+  );
 }
 
 async function resolveTarget(
@@ -191,7 +201,6 @@ async function handleWarning(
   const remainder = await getLocalizedCommandRemainder(
     message.guild.id,
     message.content,
-    "ورن",
     "warn",
   );
 
@@ -200,6 +209,7 @@ async function handleWarning(
   }
 
   const moderator = message.member;
+  const language = await getGuildTextLanguage(message.guild.id);
 
   if (
     !hasBotPermission(
@@ -320,19 +330,22 @@ async function handleWarning(
       target.id,
     );
 
-    const embed = applyEmbedStyle(
-      message.guild.id,
-      "max-warning",
-      maximumWarningsEmbed(
-        target,
-        moderator,
+    const embed = localizeModerationEmbed(
+      applyEmbedStyle(
+        message.guild.id,
+        "max-warning",
+        maximumWarningsEmbed(
+          target,
+          moderator,
+        ),
+        {
+          member: target.toString(),
+          moderator: moderator.toString(),
+          reason,
+          count: `${count}/${MAX_WARNINGS}`,
+        },
       ),
-      {
-        member: target.toString(),
-        moderator: moderator.toString(),
-        reason,
-        count: `${count}/${MAX_WARNINGS}`,
-      },
+      language,
     );
 
     const undoRow = createUndoRow({
@@ -364,21 +377,24 @@ async function handleWarning(
     count,
   );
 
-  const embed = applyEmbedStyle(
-    message.guild.id,
-    "warning",
-    warningEmbed(
-      target,
-      moderator,
-      reason,
-      count,
+  const embed = localizeModerationEmbed(
+    applyEmbedStyle(
+      message.guild.id,
+      "warning",
+      warningEmbed(
+        target,
+        moderator,
+        reason,
+        count,
+      ),
+      {
+        member: target.toString(),
+        moderator: moderator.toString(),
+        reason,
+        count: `${count}/${MAX_WARNINGS}`,
+      },
     ),
-    {
-      member: target.toString(),
-      moderator: moderator.toString(),
-      reason,
-      count: `${count}/${MAX_WARNINGS}`,
-    },
+    language,
   );
 
   const undoRow = createUndoRow({
@@ -421,7 +437,6 @@ export function registerWarningSystem(
           const remainder = await getLocalizedCommandRemainder(
             message.guild.id,
             message.content,
-            "ورن",
             "warn",
           );
 
