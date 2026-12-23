@@ -1,4 +1,3 @@
-
 import {
   mkdir,
   readFile,
@@ -8,6 +7,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type TicketPanelLanguage = "ar" | "en";
+export type TicketPanelButtonStyle =
+  | "primary"
+  | "secondary"
+  | "success"
+  | "danger";
 
 export type TicketServiceKey =
   | "complaint"
@@ -22,8 +26,10 @@ export type TicketPanelLanguageSettings = {
   footer: string;
   languageButton: string;
   languageEmoji: string;
+  languageButtonStyle: TicketPanelButtonStyle;
   servicesTitle: string;
   servicesDescription: string;
+  servicesMenuPlaceholder: string;
 };
 
 export type TicketServiceLanguageSettings = {
@@ -75,8 +81,10 @@ const defaults: TicketPanelSettings = {
     footer: "نظام الدعم",
     languageButton: "العربية",
     languageEmoji: "",
+    languageButtonStyle: "primary",
     servicesTitle: "اختار الخدمة",
     servicesDescription: "اختار نوع التذكرة المناسب لطلبك.",
+    servicesMenuPlaceholder: "اختار الخدمة المطلوبة",
   },
   english: {
     title: "Support Center",
@@ -84,8 +92,10 @@ const defaults: TicketPanelSettings = {
     footer: "Support System",
     languageButton: "English",
     languageEmoji: "",
+    languageButtonStyle: "secondary",
     servicesTitle: "Choose a Service",
     servicesDescription: "Select the ticket type that matches your request.",
+    servicesMenuPlaceholder: "Choose the required service",
   },
   services: {
     complaint: {
@@ -160,6 +170,17 @@ function cloneDefaults(): TicketPanelSettings {
   return structuredClone(defaults);
 }
 
+function isButtonStyle(
+  value: unknown,
+): value is TicketPanelButtonStyle {
+  return (
+    value === "primary" ||
+    value === "secondary" ||
+    value === "success" ||
+    value === "danger"
+  );
+}
+
 function mergeSettings(
   saved?: Partial<TicketPanelSettings>,
 ): TicketPanelSettings {
@@ -186,6 +207,22 @@ function mergeSettings(
     };
   }
 
+  const mergeLanguage = (
+    value?: Partial<TicketPanelLanguageSettings>,
+    fallback?: TicketPanelLanguageSettings,
+  ): TicketPanelLanguageSettings => {
+    const merged = {
+      ...fallback!,
+      ...value,
+    };
+
+    if (!isButtonStyle(merged.languageButtonStyle)) {
+      merged.languageButtonStyle = fallback!.languageButtonStyle;
+    }
+
+    return merged;
+  };
+
   return {
     color:
       Number.isInteger(saved.color) &&
@@ -196,8 +233,8 @@ function mergeSettings(
     ...(typeof saved.panelMessageId === "string"
       ? { panelMessageId: saved.panelMessageId }
       : {}),
-    arabic: { ...base.arabic, ...saved.arabic },
-    english: { ...base.english, ...saved.english },
+    arabic: mergeLanguage(saved.arabic, base.arabic),
+    english: mergeLanguage(saved.english, base.english),
     services,
   };
 }
@@ -286,14 +323,14 @@ export async function updateTicketPanelSettings(
       }
     }
 
-    result = {
+    result = mergeSettings({
       color: updates.color ?? current.color,
       panelMessageId:
         updates.panelMessageId ?? current.panelMessageId,
       arabic: { ...current.arabic, ...updates.arabic },
       english: { ...current.english, ...updates.english },
       services,
-    };
+    });
 
     store[guildId] = result;
     await save(store);
