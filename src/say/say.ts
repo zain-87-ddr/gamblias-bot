@@ -6,26 +6,24 @@ import {
 
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
-
-const SAY_COMMAND = "ساي";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
 export function registerSaySystem(client: Client) {
   client.on("messageCreate", async (message: Message) => {
     try {
-      if (message.author.bot) return;
-      if (!message.guild) return;
-      if (!message.channel.isTextBased()) return;
+      if (message.author.bot || !message.guild || !message.channel.isTextBased()) return;
+
+      const text = await getLocalizedCommandRemainder(
+        message.guild.id,
+        message.content,
+        "ساي",
+        "say",
+      );
+
+      if (text === null) return;
 
       const language = await getGuildTextLanguage(message.guild.id);
       const t = (ar: string, en: string) => language === "ar" ? ar : en;
-
-      const content = message.content.trim();
-
-      if (!content.startsWith(SAY_COMMAND)) return;
-
-      const nextCharacter = content.charAt(SAY_COMMAND.length);
-
-      if (nextCharacter && !/\s/.test(nextCharacter)) return;
 
       if (!message.member) return;
 
@@ -39,13 +37,11 @@ export function registerSaySystem(client: Client) {
         return;
       }
 
-      const text = content.slice(SAY_COMMAND.length).trim();
-
       if (!text) {
         await message.reply({
           content: t(
             "❌ اكتب الرسالة اللي عايز البوت يقولها.\n\nمثال:\n`ساي أهلاً بيكم في السيرفر ❤️`",
-            "❌ Enter the message you want the bot to send.\n\nExample:\n`ساي Welcome to the server ❤️`",
+            "❌ Enter the message you want the bot to send.\n\nExample:\n`say Welcome to the server ❤️`",
           ),
         });
         return;
