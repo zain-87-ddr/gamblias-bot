@@ -95,13 +95,8 @@ const TICKET_TYPES = {
 
 export type TicketType = keyof typeof TICKET_TYPES;
 
-export function isValidTicketType(
-  type: string,
-): type is TicketType {
-  return Object.prototype.hasOwnProperty.call(
-    TICKET_TYPES,
-    type,
-  );
+export function isValidTicketType(type: string): type is TicketType {
+  return Object.prototype.hasOwnProperty.call(TICKET_TYPES, type);
 }
 
 export function getTicketTypeName(
@@ -166,10 +161,7 @@ function getPanelContent(language: GuildLanguage) {
 }
 
 export async function sendTicketPanel(channel: TextChannel) {
-  const language = await getGuildLanguageOrDefault(
-    channel.guild.id,
-  );
-
+  const language = await getGuildLanguageOrDefault(channel.guild.id);
   const content = getPanelContent(language);
 
   const embed = applyEmbedStyle(
@@ -202,9 +194,7 @@ export async function sendTicketPanel(channel: TextChannel) {
   });
 }
 
-export function createTicketTypeMenu(
-  language: GuildLanguage,
-) {
+export function createTicketTypeMenu(language: GuildLanguage) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(TICKET_TYPE_MENU)
     .setPlaceholder(
@@ -229,9 +219,7 @@ export function createTicketTypeMenu(
     .addComponents(menu);
 }
 
-export function createTicketLanguageMenu(
-  language: GuildLanguage,
-) {
+export function createTicketLanguageMenu(language: GuildLanguage) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(TICKET_TYPE_MENU)
     .setPlaceholder(
@@ -297,9 +285,7 @@ export function createTicketButtons(
   );
 }
 
-export function createAddMemberMenu(
-  language: GuildLanguage,
-) {
+export function createAddMemberMenu(language: GuildLanguage) {
   const menu = new UserSelectMenuBuilder()
     .setCustomId(TICKET_ADD_MEMBER_MENU)
     .setPlaceholder(
@@ -319,20 +305,13 @@ export async function getChannelTicketLanguage(
   topic?: string | null,
   guildId?: string,
 ): Promise<GuildLanguage> {
-  const topicLanguage = topic?.match(
-    /ticket-language:(ar|en)/,
-  )?.[1];
+  const topicLanguage = topic?.match(/ticket-language:(ar|en)/)?.[1];
 
-  if (
-    topicLanguage === "ar" ||
-    topicLanguage === "en"
-  ) {
+  if (topicLanguage === "ar" || topicLanguage === "en") {
     return topicLanguage;
   }
 
-  const storedLanguage = await getStoredTicketLanguage(
-    channelId,
-  );
+  const storedLanguage = await getStoredTicketLanguage(channelId);
 
   if (storedLanguage) {
     return storedLanguage;
@@ -345,6 +324,64 @@ export async function getChannelTicketLanguage(
   return "en";
 }
 
+async function sendConfiguredTicketLog(
+  guild: Guild,
+  config: Awaited<ReturnType<typeof getTicketGuildConfig>>,
+  language: GuildLanguage,
+  title: string,
+  channel: TextChannel,
+  member: GuildMember,
+  typeName: string,
+) {
+  if (config.logChannelId) {
+    const configuredChannel = await guild.channels.fetch(
+      config.logChannelId,
+    ).catch(() => null);
+
+    if (
+      configuredChannel?.type === ChannelType.GuildText &&
+      configuredChannel.isTextBased() &&
+      configuredChannel.isSendable()
+    ) {
+      const embed = new EmbedBuilder()
+        .setColor(0x5865f2)
+        .setTitle(`🎫 ${title}`)
+        .addFields(
+          {
+            name: language === "ar" ? "🎫 التذكرة" : "🎫 Ticket",
+            value: `${channel} (\`${channel.id}\`)`,
+            inline: true,
+          },
+          {
+            name: language === "ar" ? "👤 العضو" : "👤 Member",
+            value: `${member} (\`${member.id}\`)`,
+            inline: true,
+          },
+          {
+            name: language === "ar" ? "📂 النوع" : "📂 Type",
+            value: typeName,
+          },
+        )
+        .setFooter({
+          text: `${guild.name} System`,
+        })
+        .setTimestamp();
+
+      await configuredChannel.send({ embeds: [embed] });
+      return;
+    }
+  }
+
+  await sendTicketLog(
+    guild,
+    language === "ar" ? "تم إنشاء تذكرة" : "Ticket Created",
+    `${channel} (\`${channel.id}\`)`,
+    member.toString(),
+    undefined,
+    language === "ar" ? `النوع: ${typeName}` : `Type: ${typeName}`,
+  );
+}
+
 export async function createTicket(
   guild: Guild,
   member: GuildMember,
@@ -355,10 +392,7 @@ export async function createTicket(
     throw new Error(`Invalid ticket type: ${ticketType}`);
   }
 
-  const existingRecord = await findOpenTicketByOwner(
-    guild.id,
-    member.id,
-  );
+  const existingRecord = await findOpenTicketByOwner(guild.id, member.id);
 
   if (existingRecord) {
     const existingChannel = await guild.channels.fetch(
@@ -370,7 +404,6 @@ export async function createTicket(
     }
   }
 
-  // Backward compatibility with tickets created before persistent records.
   const existingChannel = guild.channels.cache.find(
     (channel) =>
       channel.type === ChannelType.GuildText &&
@@ -425,12 +458,16 @@ export async function createTicket(
     },
   ];
 
+  let managerRoleId: string | undefined;
+
   if (config.staffRoleId) {
     const staffRole = await guild.roles.fetch(
       config.staffRoleId,
     ).catch(() => null);
 
     if (staffRole) {
+      managerRoleId = staffRole.id;
+
       permissionOverwrites.push({
         id: staffRole.id,
         allow: [
@@ -465,17 +502,14 @@ export async function createTicket(
       status: "open",
     });
   } catch (error) {
-    await channel.delete(
-      "Ticket record could not be saved",
-    ).catch(() => null);
-
+    await channel.delete("Ticket record could not be saved").catch(() => null);
     throw error;
   }
 
   const description = language === "ar"
     ? `**👤 صاحب التذكرة:** ${member}\n` +
       `**📂 نوع التذكرة:** ${typeName}\n` +
-      `**🌐 اللغة:** العربية\n\n` +
+      "**🌐 اللغة:** العربية\n\n" +
       "━━━━━━━━━━━━━━━━━━━━\n\n" +
       "أهلًا بيك في تذكرتك.\n" +
       "اكتب طلبك أو مشكلتك بالتفصيل، وفريق الإدارة هيتابع معاك.\n\n" +
@@ -484,7 +518,7 @@ export async function createTicket(
       "🔒 استخدم زر الإغلاق لما يتم حل الموضوع."
     : `**👤 Ticket Owner:** ${member}\n` +
       `**📂 Ticket Type:** ${typeName}\n` +
-      `**🌐 Language:** English\n\n` +
+      "**🌐 Language:** English\n\n" +
       "━━━━━━━━━━━━━━━━━━━━\n\n" +
       "Welcome to your ticket.\n" +
       "Describe your request or issue in detail and our staff team will assist you.\n\n" +
@@ -517,20 +551,25 @@ export async function createTicket(
   );
 
   await channel.send({
-    content: `${member}`,
+    content: managerRoleId
+      ? `${member} <@&${managerRoleId}>`
+      : `${member}`,
     embeds: [embed],
     components: [createTicketButtons(language)],
+    allowedMentions: {
+      users: [member.id],
+      roles: managerRoleId ? [managerRoleId] : [],
+    },
   });
 
-  await sendTicketLog(
+  await sendConfiguredTicketLog(
     guild,
+    config,
+    language,
     language === "ar" ? "تم إنشاء تذكرة" : "Ticket Created",
-    `${channel} (\`${channel.id}\`)`,
-    member.toString(),
-    undefined,
-    language === "ar"
-      ? `النوع: ${typeName}`
-      : `Type: ${typeName}`,
+    channel,
+    member,
+    typeName,
   );
 
   return channel;
