@@ -15,6 +15,10 @@ import {
   renderEmbedContainer,
 } from "./render.ts";
 
+import {
+  mergeActionRowsIntoContainers,
+} from "./components.ts";
+
 function createSystemEmbed(
   content: string,
   guildId?: string | null,
@@ -90,10 +94,23 @@ function convertToComponentsV2(
     payload.flags,
   );
 
+  /*
+   * Components V2 موجود بالفعل:
+   * نراجع المكونات الداخلية ونضم الأزرار للـContainer.
+   */
   if (
     originalFlags & MessageFlags.IsComponentsV2
   ) {
-    return payload;
+    if (!Array.isArray(payload.components)) {
+      return payload;
+    }
+
+    return {
+      ...payload,
+      components: mergeActionRowsIntoContainers(
+        payload.components,
+      ),
+    };
   }
 
   const existingEmbeds = Array.isArray(
@@ -107,28 +124,44 @@ function convertToComponentsV2(
       ? payload.content
       : "";
 
+  const existingComponents = Array.isArray(
+    payload.components,
+  )
+    ? payload.components
+    : [];
+
+  const hasComponents =
+    existingComponents.length > 0;
+
+  /*
+   * لا نغيّر الرسائل النصية العادية
+   * التي لا تحتوي على Embeds أو Components.
+   */
   if (
     existingEmbeds.length === 0 &&
-    (!convertContentOnly || !content.trim())
+    !content.trim() &&
+    !hasComponents
   ) {
     return payload;
   }
 
-  const embeds =
-    existingEmbeds.length > 0
-      ? existingEmbeds
-      : [
-          createSystemEmbed(
-            content,
-            guildId,
-          ),
-        ];
+  /*
+   * channel.send يحتفظ بالرسائل النصية العادية،
+   * لكن لو فيها أزرار أو قوائم نحول واجهتها.
+   */
+  if (
+    existingEmbeds.length === 0 &&
+    !convertContentOnly &&
+    !hasComponents
+  ) {
+    return payload;
+  }
 
   const components: any[] = [];
 
   /*
-   * لو الرسالة فيها محتوى وEmbed مع بعض،
-   * نحافظ على المحتوى كنص مستقل.
+   * الرسالة التي تحتوي على Embed موجود:
+   * نحافظ على النص الإضافي.
    */
   if (
     existingEmbeds.length > 0 &&
@@ -142,22 +175,49 @@ function convertToComponentsV2(
   }
 
   /*
-   * تحويل كل Embed إلى Container V2.
+   * تحويل الـEmbeds القديمة إلى Containers.
    */
-  for (const embed of embeds) {
-    components.push(
-      renderEmbedContainer(embed),
-    );
+  if (existingEmbeds.length > 0) {
+    for (const embed of existingEmbeds) {
+      components.push(
+        renderEmbedContainer(embed),
+      );
+    }
+  } else if (content.trim()) {
+    /*
+     * الرسائل النصية في Interaction
+     * تتحول إلى تصميم النظام.
+     *
+     * أما رسائل القنوات النصية العادية
+     * التي لا تحتوي على Components فتظل كما هي.
+     */
+    if (convertContentOnly) {
+      components.push(
+        renderEmbedContainer(
+          createSystemEmbed(content, guildId),
+        ),
+      );
+    } else {
+      components.push(
+        new TextDisplayBuilder().setContent(
+          content,
+        ),
+      );
+    }
   }
 
   /*
-   * الحفاظ على الأزرار والقوائم الحالية.
+   * إضافة الأزرار والقوائم القديمة.
+   * سيتم وضع Action Rows داخل Containers.
    */
-  if (Array.isArray(payload.components)) {
-    components.push(
-      ...payload.components,
+  components.push(
+    ...existingComponents,
+  );
+
+  const normalizedComponents =
+    mergeActionRowsIntoContainers(
+      components,
     );
-  }
 
   const flags =
     originalFlags |
@@ -170,7 +230,7 @@ function convertToComponentsV2(
 
   const converted = {
     ...payload,
-    components,
+    components: normalizedComponents,
     flags,
   };
 
@@ -179,24 +239,6 @@ function convertToComponentsV2(
   delete converted.ephemeral;
 
   return converted;
-}
-
-function isEmbedStudioInteraction(
-  interaction: any,
-): boolean {
-  if (
-    typeof interaction.isChatInputCommand ===
-      "function" &&
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "embed"
-  ) {
-    return true;
-  }
-
-  return (
-    typeof interaction.customId === "string" &&
-    interaction.customId.startsWith("embed_")
-  );
 }
 
 let installed = false;
@@ -212,8 +254,6 @@ export function installEmbedPolicy(
 
   /*
    * اعتراض channel.send
-   * عشان رسائل الأنظمة اللي بتتبعت مباشرة
-   * تتحول لنفس تصميم Components V2.
    */
   const textChannelPrototype =
     TextChannel.prototype as any;
@@ -275,12 +315,6 @@ export function installEmbedPolicy(
   client.on(
     Events.InteractionCreate,
     (interaction) => {
-      if (
-        isEmbedStudioInteraction(interaction)
-      ) {
-        return;
-      }
-
       const methods = [
         "reply",
         "followUp",
