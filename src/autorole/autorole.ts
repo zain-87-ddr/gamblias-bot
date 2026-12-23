@@ -4,41 +4,97 @@ import {
   type GuildMember,
 } from "discord.js";
 
+import {
+  getAutoRoleRoleId,
+  setAutoRoleRoleId,
+  removeAutoRoleRoleId,
+} from "../settings/guild-settings.ts";
+
 const autoRoleMap = new Map<string, string>();
 
-export function setAutoRole(guild: Guild, role: Role) {
+export function setAutoRole(guild: Guild, role: Role): void {
   autoRoleMap.set(guild.id, role.id);
+
+  void setAutoRoleRoleId(guild.id, role.id).catch((error) => {
+    console.error(
+      `[AutoRole] Could not save the role for guild ${guild.id}:`,
+      error,
+    );
+  });
 }
 
-export function removeAutoRole(guild: Guild) {
+export function removeAutoRole(guild: Guild): void {
   autoRoleMap.delete(guild.id);
+
+  void removeAutoRoleRoleId(guild.id).catch((error) => {
+    console.error(
+      `[AutoRole] Could not remove the saved role for guild ${guild.id}:`,
+      error,
+    );
+  });
 }
 
-export function getAutoRoleId(guild: Guild) {
+export function getAutoRoleId(guild: Guild): string | undefined {
   return autoRoleMap.get(guild.id);
 }
 
-export async function giveAutoRole(member: GuildMember) {
-  const roleId = autoRoleMap.get(member.guild.id);
+async function resolveAutoRoleId(
+  guild: Guild,
+): Promise<string | null> {
+  const cachedRoleId = autoRoleMap.get(guild.id);
+
+  if (cachedRoleId) {
+    return cachedRoleId;
+  }
+
+  try {
+    const savedRoleId = await getAutoRoleRoleId(guild.id);
+
+    if (savedRoleId) {
+      autoRoleMap.set(guild.id, savedRoleId);
+    }
+
+    return savedRoleId;
+  } catch (error) {
+    console.error(
+      `[AutoRole] Could not load the saved role for guild ${guild.id}:`,
+      error,
+    );
+
+    return null;
+  }
+}
+
+export async function giveAutoRole(member: GuildMember): Promise<void> {
+  const roleId = await resolveAutoRoleId(member.guild);
 
   if (!roleId) return;
 
   const role = member.guild.roles.cache.get(roleId);
 
-  if (!role) return;
+  if (!role) {
+    console.error(
+      `[AutoRole] Saved role ${roleId} was not found in guild ${member.guild.id}.`,
+    );
+    return;
+  }
 
   const botMember = member.guild.members.me;
 
   if (!botMember) return;
 
-  if (role.position >= botMember.roles.highest.position) {
+  if (
+    role.id === member.guild.id ||
+    role.managed ||
+    role.position >= botMember.roles.highest.position
+  ) {
     console.error(
-      `[AutoRole] Cannot give role "${role.name}" because it is higher than or equal to the bot's highest role.`,
+      `[AutoRole] Cannot give role "${role.name}" because it cannot be assigned by the bot.`,
     );
     return;
   }
 
-  if (member.roles.cache.has(role.id)) return;
+  if (member.user.bot || member.roles.cache.has(role.id)) return;
 
   try {
     await member.roles.add(role);
@@ -51,7 +107,7 @@ export async function giveAutoRole(member: GuildMember) {
 }
 
 /**
- * يعطي الـAuto Role لكل الأعضاء الموجودين حاليًا
+ * يعطي الـAuto Role للأعضاء الموجودين حاليًا
  * اللي مش معاهم الرول بالفعل.
  */
 export async function giveAutoRoleToExistingMembers(
@@ -62,14 +118,18 @@ export async function giveAutoRoleToExistingMembers(
 
   if (!botMember) {
     console.error("[AutoRole] Could not find bot member.");
-    return;
+    return null;
   }
 
-  if (role.position >= botMember.roles.highest.position) {
+  if (
+    role.id === guild.id ||
+    role.managed ||
+    role.position >= botMember.roles.highest.position
+  ) {
     console.error(
-      `[AutoRole] Cannot give role "${role.name}" because it is higher than or equal to the bot's highest role.`,
+      `[AutoRole] Cannot give role "${role.name}" because it cannot be assigned by the bot.`,
     );
-    return;
+    return null;
   }
 
   try {
@@ -80,19 +140,16 @@ export async function giveAutoRoleToExistingMembers(
     let failedCount = 0;
 
     for (const member of members.values()) {
-      // البوت نفسه
       if (member.user.bot) {
         skippedCount++;
         continue;
       }
 
-      // العضو معاه الرول بالفعل
       if (member.roles.cache.has(role.id)) {
         skippedCount++;
         continue;
       }
 
-      // البوت مينفعش يدي رول لعضو أعلى منه
       if (
         member.roles.highest.position >=
         botMember.roles.highest.position
