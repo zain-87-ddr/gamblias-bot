@@ -1,4 +1,3 @@
-
 import type { EmbedTemplate } from "./store.ts";
 
 export type EmbedTemplateOption = {
@@ -23,6 +22,7 @@ export const EMBED_TEMPLATES: EmbedTemplateOption[] = [
   { value: "unlock", en: "Unlock Channel", ar: "فتح قناة", placeholders: ["{channel}", "{moderator}"] },
   { value: "nickname", en: "Nickname", ar: "تغيير الاسم", placeholders: ["{member}", "{moderator}", "{old_name}", "{new_name}"] },
   { value: "welcome", en: "Welcome Message", ar: "رسالة الترحيب", placeholders: ["{member}", "{username}", "{server}", "{member_count}"] },
+  { value: "automod", en: "AutoMod Messages", ar: "رسائل الحماية التلقائية", placeholders: ["{member}", "{reason}", "{action}", "{duration}", "{channel}", "{count}"] },
   { value: "log-ban", en: "Ban Logs", ar: "سجلات الحظر", placeholders: ["{member}", "{moderator}", "{reason}"] },
   { value: "log-timeout", en: "Timeout Logs", ar: "سجلات الإسكات", placeholders: ["{member}", "{moderator}", "{reason}", "{duration}"] },
   { value: "log-warn", en: "Warning Logs", ar: "سجلات التحذيرات", placeholders: ["{member}", "{moderator}", "{reason}", "{count}"] },
