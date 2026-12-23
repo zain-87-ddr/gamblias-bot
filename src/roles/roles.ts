@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   Events,
@@ -14,9 +13,7 @@ import { sendRoleLog } from "../logs/index.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
-
-const ROLE_COMMAND = ".رول";
-const UNROLE_COMMAND = ".انرول";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
 function findRole(message: Message, roleInput: string): Role | null {
   if (!message.guild) return null;
@@ -52,13 +49,8 @@ function getTargetMember(message: Message): GuildMember | null {
   return null;
 }
 
-function getRoleInput(
-  message: Message,
-  target: GuildMember,
-  command: string,
-): string | null {
-  const content = message.content
-    .slice(command.length)
+function getRoleInput(remainder: string, target: GuildMember): string | null {
+  const content = remainder
     .replace(new RegExp(`<@!?${target.id}>`, "g"), "")
     .trim();
 
@@ -105,14 +97,10 @@ async function buildRoleEmbed(
 
 async function handleRoleCommand(
   message: Message,
-  command: string,
+  remainder: string,
   action: "add" | "remove",
 ) {
   if (message.author.bot || !message.guild || !message.member) return;
-
-  if (!message.content.toLowerCase().startsWith(command.toLowerCase())) {
-    return;
-  }
 
   const language = await getGuildTextLanguage(message.guild.id);
   const isAdd = action === "add";
@@ -135,16 +123,16 @@ async function handleRoleCommand(
   if (!target) {
     await fail(
       "❌ لازم تعمل منشن للعضو أو تستخدم Reply على رسالته.\nمثال:\n`.رول @العضو admin`",
-      "❌ Mention a member or reply to their message.\nExample:\n`.رول @member admin`",
+      "❌ Mention a member or reply to their message.\nExample:\n`.role @member admin`",
     );
     return;
   }
 
-  const roleInput = getRoleInput(message, target, command);
+  const roleInput = getRoleInput(remainder, target);
   if (!roleInput) {
     await fail(
-      `❌ اكتب اسم الرتبة أو الـID.\nمثال: \`${command} @العضو admin\``,
-      `❌ Enter the role name or ID.\nExample: \`${command} @member admin\``,
+      "❌ اكتب اسم الرتبة أو الـID.\nمثال: `.رول @العضو admin`",
+      "❌ Enter the role name or ID.\nExample: `.role @member admin`",
     );
     return;
   }
@@ -164,7 +152,10 @@ async function handleRoleCommand(
   }
 
   if (role.managed) {
-    await fail("❌ الرتبة دي Managed ومينفعش البوت يتعامل معاها.", "❌ This is a managed role and cannot be assigned by the bot.");
+    await fail(
+      "❌ الرتبة دي Managed ومينفعش البوت يتعامل معاها.",
+      "❌ This is a managed role and cannot be assigned by the bot.",
+    );
     return;
   }
 
@@ -195,14 +186,20 @@ async function handleRoleCommand(
 
   if (isAdd) {
     if (target.roles.cache.has(role.id)) {
-      await fail(`⚠️ ${target} معاه رتبة ${role} بالفعل.`, `⚠️ ${target} already has ${role}.`);
+      await fail(
+        `⚠️ ${target} معاه رتبة ${role} بالفعل.`,
+        `⚠️ ${target} already has ${role}.`,
+      );
       return;
     }
 
     await target.roles.add(role);
   } else {
     if (!target.roles.cache.has(role.id)) {
-      await fail(`⚠️ ${target} مش معاه رتبة ${role} أصلًا.`, `⚠️ ${target} does not have ${role}.`);
+      await fail(
+        `⚠️ ${target} مش معاه رتبة ${role} أصلًا.`,
+        `⚠️ ${target} does not have ${role}.`,
+      );
       return;
     }
 
@@ -241,20 +238,35 @@ async function handleRoleCommand(
 export function registerRoleSystem(client: Client) {
   client.on(Events.MessageCreate, async (message) => {
     try {
-      if (message.content.toLowerCase().startsWith(ROLE_COMMAND.toLowerCase())) {
-        await handleRoleCommand(message, ROLE_COMMAND, "add");
+      if (!message.guild || message.author.bot) return;
+
+      const addRemainder = await getLocalizedCommandRemainder(
+        message.guild.id,
+        message.content,
+        ".رول",
+        ".role",
+      );
+
+      if (addRemainder !== null) {
+        await handleRoleCommand(message, addRemainder, "add");
         return;
       }
 
-      if (message.content.toLowerCase().startsWith(UNROLE_COMMAND.toLowerCase())) {
-        await handleRoleCommand(message, UNROLE_COMMAND, "remove");
+      const removeRemainder = await getLocalizedCommandRemainder(
+        message.guild.id,
+        message.content,
+        ".انرول",
+        ".unrole",
+      );
+
+      if (removeRemainder !== null) {
+        await handleRoleCommand(message, removeRemainder, "remove");
       }
     } catch (error) {
       console.error("[RoleSystem] Error:", error);
-      if (!message.replied) {
-        const language = message.guild
-          ? await getGuildTextLanguage(message.guild.id)
-          : "en";
+
+      if (!message.replied && message.guild) {
+        const language = await getGuildTextLanguage(message.guild.id);
         await message.reply({
           content: language === "ar"
             ? "❌ حصل خطأ أثناء تنفيذ أمر الرتبة."
