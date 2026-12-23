@@ -6,41 +6,37 @@ import {
   type Client,
   type Message,
 } from "discord.js";
+
 import { sendClearLog } from "../logs/index.ts";
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
-const CLEAR_COMMAND = ".مسح";
 const DEFAULT_AMOUNT = 5;
 const MAX_AMOUNT = 200;
 const CONFIRMATION_DELETE_MS = 10_000;
 
 async function handleClear(message: Message) {
-  if (!message.guild || message.author.bot) return;
+  if (!message.guild || message.author.bot || !message.member) return;
 
-  const content = message.content.trim();
+  const input = await getLocalizedCommandRemainder(
+    message.guild.id,
+    message.content,
+    ".مسح",
+    ".clear",
+  );
+  if (input === null) return;
 
-  if (content !== CLEAR_COMMAND && !content.startsWith(`${CLEAR_COMMAND} `)) {
-    return;
-  }
-
-  if (
-    !message.member ||
-    !hasBotPermission(message.guild.id, message.member, "moderation.clear")
-  ) return;
+  if (!hasBotPermission(message.guild.id, message.member, "moderation.clear")) return;
 
   const botMember = message.guild.members.me ?? await message.guild.members.fetchMe();
-
   if (!botMember.permissions.has(PermissionFlagsBits.ManageMessages)) return;
 
-  const input = content.slice(CLEAR_COMMAND.length).trim();
   let amount = DEFAULT_AMOUNT;
 
   if (input) {
     const parsedAmount = Number(input);
-    if (!Number.isInteger(parsedAmount) || parsedAmount < 1 || parsedAmount > MAX_AMOUNT) {
-      return;
-    }
+    if (!Number.isInteger(parsedAmount) || parsedAmount < 1 || parsedAmount > MAX_AMOUNT) return;
     amount = parsedAmount;
   }
 
