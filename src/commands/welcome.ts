@@ -15,9 +15,6 @@ export const welcomeCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("welcome")
     .setDescription("Set this channel as the welcome channel.")
-    .setDescriptionLocalizations({
-      ar: "تحديد القناة الحالية كقناة ترحيب بالأعضاء الجدد.",
-    })
     .setDefaultMemberPermissions(
       PermissionFlagsBits.Administrator,
     ),
