@@ -31,11 +31,13 @@ import {
   createTicketDeleteConfirmation,
   createTicket,
   getChannelTicketLanguage,
+  isValidTicketType,
 } from "./ticket.ts";
 
 import {
   getTicketRecord,
   getTicketGuildConfig,
+  findOpenTicketByOwner,
   updateTicketRecord,
   deleteTicketRecord,
 } from "./ticket-store.ts";
@@ -44,28 +46,13 @@ import { createTicketTranscript } from "./ticket-transcript.ts";
 
 import type { GuildLanguage } from "../settings/guild-settings.ts";
 
-const REMOVE_MEMBER_MENU = "ticket_remove_member_menu";
+export const TICKET_REMOVE_MEMBER_MENU =
+  "ticket_remove_member_menu";
 
 const pendingTicketTypes = new Map<string, string>();
 
 function pendingKey(guildId: string, userId: string) {
   return `${guildId}:${userId}`;
-}
-
-async function hasTicketPermission(member: GuildMember) {
-  const config = await getTicketGuildConfig(member.guild.id);
-
-  const hasManagerRole =
-    Boolean(config.staffRoleId) &&
-    member.roles.cache.has(config.staffRoleId!);
-
-  return (
-    hasBotPermission(
-      member.guild.id,
-      member,
-      "management.tickets",
-    ) || hasManagerRole
-  );
 }
 
 function getMessages(language: GuildLanguage) {
@@ -84,12 +71,11 @@ function getMessages(language: GuildLanguage) {
       confirm: "تأكيد الإغلاق",
       cancel: "إلغاء",
       cancelled: "❌ تم إلغاء العملية.",
-      closing: "🔒 تم إغلاق التذكرة. يقدر فريق الإدارة يعيد فتحها أو يحذفها.",
+      closing: "🔒 جاري إغلاق التذكرة وحفظ المحادثة...",
       closed: "🔒 **التذكرة مغلقة.**",
       reopened: "🔓 **تم إعادة فتح التذكرة.**",
       reopenError: "❌ حصل خطأ أثناء إعادة فتح التذكرة.",
       deleteConfirm: "🗑️ هل أنت متأكد إنك عايز تحذف التذكرة نهائيًا؟",
-      deleteConfirmButton: "تأكيد الحذف",
       deleted: "🗑️ جاري حذف التذكرة...",
       deleteError: "❌ حصل خطأ أثناء حذف التذكرة.",
       closedTicket: "❌ التذكرة مغلقة. لازم تعيد فتحها الأول.",
@@ -113,7 +99,8 @@ function getMessages(language: GuildLanguage) {
       ownerOnlyClose: "❌ صاحب التذكرة أو فريق الإدارة فقط يقدر يقفل التذكرة.",
       notTicket: "❌ القناة دي مش تذكرة مسجلة.",
       closeFailed: "❌ حصل خطأ أثناء إغلاق التذكرة.",
-      transcriptError: "⚠️ حصل خطأ أثناء إنشاء نسخة المحادثة.",
+      transcriptSaved: "📄 تم حفظ نسخة المحادثة في قناة اللوج أو داخل التذكرة.",
+      transcriptFailed: "⚠️ تعذر إنشاء نسخة المحادثة.",
     };
   }
 
@@ -131,12 +118,11 @@ function getMessages(language: GuildLanguage) {
     confirm: "Confirm Close",
     cancel: "Cancel",
     cancelled: "❌ The operation was cancelled.",
-    closing: "🔒 Ticket closed. Staff can reopen or delete it.",
+    closing: "🔒 Closing ticket and saving the transcript...",
     closed: "🔒 **This ticket is closed.**",
     reopened: "🔓 **Ticket reopened.**",
     reopenError: "❌ An error occurred while reopening the ticket.",
     deleteConfirm: "🗑️ Are you sure you want to permanently delete this ticket?",
-    deleteConfirmButton: "Confirm Delete",
     deleted: "🗑️ Deleting ticket...",
     deleteError: "❌ An error occurred while deleting the ticket.",
     closedTicket: "❌ This ticket is closed. Reopen it first.",
@@ -160,17 +146,67 @@ function getMessages(language: GuildLanguage) {
     ownerOnlyClose: "❌ Only the ticket owner or staff can close this ticket.",
     notTicket: "❌ This channel is not a registered ticket.",
     closeFailed: "❌ An error occurred while closing the ticket.",
-    transcriptError: "⚠️ An error occurred while generating the transcript.",
+    transcriptSaved: "📄 The transcript was saved to the log channel or inside the ticket.",
+    transcriptFailed: "⚠️ The transcript could not be generated.",
   };
 }
 
-function isTicketOwner(member: GuildMember, ownerId: string) {
-  return member.id === ownerId;
+async function hasTicketPermission(member: GuildMember) {
+  const config = await getTicketGuildConfig(member.guild.id);
+
+  const hasManagerRole =
+    Boolean(config.staffRoleId) &&
+    member.roles.cache.has(config.staffRoleId!);
+
+  return (
+    hasBotPermission(
+      member.guild.id,
+      member,
+      "management.tickets",
+    ) || hasManagerRole
+  );
+}
+
+async function getTicketTextChannel(
+  interaction:
+    | ButtonInteraction
+    | StringSelectMenuInteraction
+    | UserSelectMenuInteraction,
+): Promise<TextChannel | null> {
+  const channel = interaction.channel;
+
+  if (!channel || channel.type !== ChannelType.GuildText) {
+    return null;
+  }
+
+  return channel as TextChannel;
+}
+
+async function writeTicketLog(
+  guild: ButtonInteraction["guild"] & {},
+  action: string,
+  channel: TextChannel,
+  ownerId?: string,
+  moderator?: string,
+  details?: string,
+) {
+  try {
+    await sendTicketLog(
+      guild,
+      action,
+      `${channel} (\`${channel.id}\`)`,
+      ownerId ? `<@${ownerId}>` : undefined,
+      moderator,
+      details,
+    );
+  } catch (error) {
+    console.error("Ticket log error:", error);
+  }
 }
 
 function createRemoveMemberMenu(language: GuildLanguage) {
   const menu = new UserSelectMenuBuilder()
-    .setCustomId(REMOVE_MEMBER_MENU)
+    .setCustomId(TICKET_REMOVE_MEMBER_MENU)
     .setPlaceholder(
       language === "ar"
         ? "👤 اختار العضو المراد إزالته"
@@ -183,40 +219,23 @@ function createRemoveMemberMenu(language: GuildLanguage) {
     .addComponents(menu);
 }
 
-async function getTicketTextChannel(
-  interaction: ButtonInteraction | StringSelectMenuInteraction | UserSelectMenuInteraction,
-): Promise<TextChannel | null> {
-  const channel = interaction.channel;
-
-  if (
-    !channel ||
-    channel.type !== ChannelType.GuildText
-  ) {
-    return null;
-  }
-
-  return channel as TextChannel;
-}
-
-async function sendTranscriptToLog(
+async function saveTranscript(
   channel: TextChannel,
   language: GuildLanguage,
   actor: string,
 ) {
-  const guild = channel.guild;
-  const config = await getTicketGuildConfig(guild.id);
-
+  const config = await getTicketGuildConfig(channel.guild.id);
   const transcript = await createTicketTranscript(channel);
 
   if (config.logChannelId) {
-    const logChannel = await guild.channels.fetch(
+    const logChannel = await channel.guild.channels.fetch(
       config.logChannelId,
     ).catch(() => null);
 
     if (logChannel?.type === ChannelType.GuildText) {
       await logChannel.send({
         content: language === "ar"
-          ? `📄 نسخة محادثة التذكرة ${channel} بعد إغلاقها بواسطة ${actor}.`
+          ? `📄 نسخة محادثة ${channel} بعد إغلاقها بواسطة ${actor}.`
           : `📄 Transcript for ${channel}, closed by ${actor}.`,
         files: [transcript],
       });
@@ -225,18 +244,12 @@ async function sendTranscriptToLog(
     }
   }
 
-  await sendTicketLog(
-    guild,
-    language === "ar"
-      ? "نسخة محادثة التذكرة"
-      : "Ticket Transcript",
-    `${channel} (\`${channel.id}\`)`,
-    undefined,
-    actor,
-    language === "ar"
-      ? "تعذر إرسال الملف إلى قناة اللوج المحددة."
-      : "The transcript could not be sent to the configured log channel.",
-  );
+  await channel.send({
+    content: language === "ar"
+      ? `📄 نسخة المحادثة قبل الإغلاق — بواسطة ${actor}.`
+      : `📄 Ticket transcript before closing — by ${actor}.`,
+    files: [transcript],
+  });
 }
 
 async function closeTicket(
@@ -247,23 +260,20 @@ async function closeTicket(
 ) {
   const messages = getMessages(language);
 
+  await interaction.deferUpdate();
+
+  let transcriptSaved = false;
+
   try {
-    await interaction.update({
-      content: messages.closing,
-      components: [],
-    });
-
-    let transcriptCreated = false;
-
     try {
-      await sendTranscriptToLog(
+      await saveTranscript(
         channel,
         language,
         interaction.user.toString(),
       );
-      transcriptCreated = true;
+      transcriptSaved = true;
     } catch (error) {
-      console.error("Could not create ticket transcript:", error);
+      console.error("Could not save ticket transcript:", error);
     }
 
     await channel.permissionOverwrites.edit(ownerId, {
@@ -280,22 +290,36 @@ async function closeTicket(
       components: [createTicketManagementMenu(language, true)],
     });
 
-    await sendTicketLog(
+    await writeTicketLog(
       channel.guild,
       messages.closedLog,
-      `${channel} (\`${channel.id}\`)`,
-      `<@${ownerId}>`,
+      channel,
+      ownerId,
       interaction.user.toString(),
-      transcriptCreated ? "Transcript saved." : "Transcript could not be saved.",
+      transcriptSaved
+        ? "Transcript saved."
+        : "Transcript could not be saved.",
     );
+
+    await interaction.followUp({
+      content: transcriptSaved
+        ? messages.transcriptSaved
+        : messages.transcriptFailed,
+      ephemeral: true,
+    });
   } catch (error) {
     console.error("Could not close ticket:", error);
 
-    await channel.send(messages.closeFailed).catch(() => null);
+    await interaction.followUp({
+      content: messages.closeFailed,
+      ephemeral: true,
+    }).catch(() => null);
   }
 }
 
-export async function handleTicketButton(interaction: ButtonInteraction) {
+export async function handleTicketButton(
+  interaction: ButtonInteraction,
+) {
   if (!interaction.guild) return;
 
   const guild = interaction.guild;
@@ -327,7 +351,7 @@ export async function handleTicketButton(interaction: ButtonInteraction) {
   );
 
   const messages = getMessages(language);
-  const member = interaction.member as GuildMember;
+  const member = await guild.members.fetch(interaction.user.id);
   const ticket = await getTicketRecord(channel.id);
 
   if (
@@ -344,7 +368,7 @@ export async function handleTicketButton(interaction: ButtonInteraction) {
     }
 
     const allowed =
-      isTicketOwner(member, ticket.ownerId) ||
+      member.id === ticket.ownerId ||
       await hasTicketPermission(member);
 
     if (!allowed) {
@@ -386,7 +410,6 @@ export async function handleTicketButton(interaction: ButtonInteraction) {
         ],
         ephemeral: true,
       });
-
       return;
     }
 
@@ -404,7 +427,6 @@ export async function handleTicketButton(interaction: ButtonInteraction) {
       language,
       ticket.ownerId,
     );
-
     return;
   }
 
@@ -472,16 +494,13 @@ export async function handleTicketButton(interaction: ButtonInteraction) {
         components: [createTicketButtons(language)],
       });
 
-      await sendTicketLog(
+      await writeTicketLog(
         guild,
-        language === "ar"
-          ? "تم إلغاء استلام التذكرة"
-          : "Ticket Unclaimed",
-        `${channel}`,
-        undefined,
+        language === "ar" ? "تم إلغاء استلام التذكرة" : "Ticket Unclaimed",
+        channel,
+        ticket.ownerId,
         interaction.user.toString(),
       );
-
       return;
     }
 
@@ -497,14 +516,13 @@ export async function handleTicketButton(interaction: ButtonInteraction) {
       ],
     });
 
-    await sendTicketLog(
+    await writeTicketLog(
       guild,
       language === "ar" ? "تم استلام تذكرة" : "Ticket Claimed",
-      `${channel}`,
-      undefined,
+      channel,
+      ticket.ownerId,
       interaction.user.toString(),
     );
-
     return;
   }
 
@@ -532,23 +550,26 @@ export async function handleTicketSelectMenu(
   ) {
     const selectedValue = interaction.values[0];
 
-    const channel = await getTicketTextChannel(interaction);
+    const managementActions = [
+      "ticket_add",
+      "ticket_remove",
+      "ticket_reopen",
+      "ticket_delete",
+      "ticket_delete_confirm",
+      "ticket_delete_cancel",
+    ];
 
-    const ticket = channel
-      ? await getTicketRecord(channel.id)
-      : null;
+    if (managementActions.includes(selectedValue)) {
+      const channel = await getTicketTextChannel(interaction);
+      const ticket = channel
+        ? await getTicketRecord(channel.id)
+        : null;
 
-    if (
-      selectedValue === "ticket_add" ||
-      selectedValue === "ticket_remove" ||
-      selectedValue === "ticket_reopen" ||
-      selectedValue === "ticket_delete" ||
-      selectedValue === "ticket_delete_confirm" ||
-      selectedValue === "ticket_delete_cancel"
-    ) {
       if (!channel || !ticket) {
+        const language = await getGuildLanguageOrDefault(guild.id);
+
         await interaction.reply({
-          content: getMessages(await getGuildLanguageOrDefault(guild.id)).notTicket,
+          content: getMessages(language).notTicket,
           ephemeral: true,
         });
         return;
@@ -561,7 +582,7 @@ export async function handleTicketSelectMenu(
       );
 
       const messages = getMessages(language);
-      const member = interaction.member as GuildMember;
+      const member = await guild.members.fetch(interaction.user.id);
 
       if (!await hasTicketPermission(member)) {
         await interaction.reply({
@@ -585,7 +606,6 @@ export async function handleTicketSelectMenu(
           components: [createAddMemberMenu(language)],
           ephemeral: true,
         });
-
         return;
       }
 
@@ -603,7 +623,6 @@ export async function handleTicketSelectMenu(
           components: [createRemoveMemberMenu(language)],
           ephemeral: true,
         });
-
         return;
       }
 
@@ -632,7 +651,7 @@ export async function handleTicketSelectMenu(
 
           await interaction.update({
             content: messages.reopened,
-            components: [createTicketManagementMenu(language, false)],
+            components: [],
           });
 
           await channel.send({
@@ -640,20 +659,26 @@ export async function handleTicketSelectMenu(
             components: [createTicketManagementMenu(language, false)],
           });
 
-          await sendTicketLog(
+          await writeTicketLog(
             guild,
             messages.reopenedLog,
-            `${channel} (\`${channel.id}\`)`,
-            `<@${ticket.ownerId}>`,
+            channel,
+            ticket.ownerId,
             interaction.user.toString(),
           );
         } catch (error) {
           console.error("Could not reopen ticket:", error);
 
-          await interaction.update({
+          const response = {
             content: messages.reopenError,
-            components: [],
-          });
+            ephemeral: true,
+          };
+
+          if (interaction.replied || interaction.deferred) {
+            await interaction.followUp(response).catch(() => null);
+          } else {
+            await interaction.reply(response).catch(() => null);
+          }
         }
 
         return;
@@ -665,7 +690,6 @@ export async function handleTicketSelectMenu(
           components: [createTicketDeleteConfirmation(language)],
           ephemeral: true,
         });
-
         return;
       }
 
@@ -674,7 +698,6 @@ export async function handleTicketSelectMenu(
           content: messages.cancelled,
           components: [],
         });
-
         return;
       }
 
@@ -685,11 +708,11 @@ export async function handleTicketSelectMenu(
         });
 
         try {
-          await sendTicketLog(
+          await writeTicketLog(
             guild,
             messages.deletedLog,
-            `${channel} (\`${channel.id}\`)`,
-            `<@${ticket.ownerId}>`,
+            channel,
+            ticket.ownerId,
             interaction.user.toString(),
           );
 
@@ -697,6 +720,11 @@ export async function handleTicketSelectMenu(
           await deleteTicketRecord(channel.id);
         } catch (error) {
           console.error("Could not delete ticket:", error);
+
+          await interaction.followUp({
+            content: messages.deleteError,
+            ephemeral: true,
+          }).catch(() => null);
         }
 
         return;
@@ -710,14 +738,13 @@ export async function handleTicketSelectMenu(
       const key = pendingKey(guild.id, interaction.user.id);
       const selectedType = pendingTicketTypes.get(key);
 
-      if (!selectedType) {
+      if (!selectedType || !isValidTicketType(selectedType)) {
         const language = await getGuildLanguageOrDefault(guild.id);
 
         await interaction.update({
           content: getMessages(language).unknownType,
           components: [],
         });
-
         return;
       }
 
@@ -728,6 +755,26 @@ export async function handleTicketSelectMenu(
 
       try {
         const member = await guild.members.fetch(interaction.user.id);
+        const existing = await findOpenTicketByOwner(
+          guild.id,
+          member.id,
+        );
+
+        if (existing) {
+          const existingChannel = await guild.channels.fetch(
+            existing.channelId,
+          ).catch(() => null);
+
+          if (existingChannel) {
+            await interaction.update({
+              content: getMessages(ticketLanguage).duplicate(
+                existingChannel.toString(),
+              ),
+              components: [],
+            });
+            return;
+          }
+        }
 
         const ticketChannel = await createTicket(
           guild,
@@ -736,16 +783,10 @@ export async function handleTicketSelectMenu(
           ticketLanguage,
         );
 
-        const messages = getMessages(ticketLanguage);
-
-        const isExisting =
-          ticketChannel.type === ChannelType.GuildText &&
-          ticketChannel.topic?.includes(`ticket-owner:${member.id}`);
-
         await interaction.update({
-          content: isExisting
-            ? messages.duplicate(ticketChannel.toString())
-            : messages.created(ticketChannel.toString()),
+          content: getMessages(ticketLanguage).created(
+            ticketChannel.toString(),
+          ),
           components: [],
         });
       } catch (error) {
@@ -760,27 +801,20 @@ export async function handleTicketSelectMenu(
       return;
     }
 
-    const validTypes = [
-      "complaint",
-      "staff_application",
-      "suggestion",
-      "girls_verification",
-      "inquiry",
-    ];
-
-    if (!validTypes.includes(selectedValue)) {
+    if (!isValidTicketType(selectedValue)) {
       const language = await getGuildLanguageOrDefault(guild.id);
 
       await interaction.update({
         content: getMessages(language).unknownType,
         components: [],
       });
-
       return;
     }
 
-    const key = pendingKey(guild.id, interaction.user.id);
-    pendingTicketTypes.set(key, selectedValue);
+    pendingTicketTypes.set(
+      pendingKey(guild.id, interaction.user.id),
+      selectedValue,
+    );
 
     const guildLanguage = await getGuildLanguageOrDefault(guild.id);
 
@@ -788,7 +822,6 @@ export async function handleTicketSelectMenu(
       content: getMessages(guildLanguage).chooseLanguage,
       components: [createTicketLanguageMenu(guildLanguage)],
     });
-
     return;
   }
 
@@ -796,7 +829,7 @@ export async function handleTicketSelectMenu(
     interaction.isUserSelectMenu() &&
     (
       interaction.customId === TICKET_ADD_MEMBER_MENU ||
-      interaction.customId === REMOVE_MEMBER_MENU
+      interaction.customId === TICKET_REMOVE_MEMBER_MENU
     )
   ) {
     const channel = await getTicketTextChannel(interaction);
@@ -808,7 +841,6 @@ export async function handleTicketSelectMenu(
         content: getMessages(language).notFound,
         components: [],
       });
-
       return;
     }
 
@@ -819,14 +851,13 @@ export async function handleTicketSelectMenu(
     );
 
     const messages = getMessages(language);
-    const member = interaction.member as GuildMember;
+    const member = await guild.members.fetch(interaction.user.id);
 
     if (!await hasTicketPermission(member)) {
       await interaction.update({
         content: messages.permission,
         components: [],
       });
-
       return;
     }
 
@@ -837,7 +868,6 @@ export async function handleTicketSelectMenu(
         content: messages.notTicket,
         components: [],
       });
-
       return;
     }
 
@@ -846,21 +876,19 @@ export async function handleTicketSelectMenu(
         content: messages.closedTicket,
         components: [],
       });
-
       return;
     }
 
     const userId = interaction.values[0];
 
     if (
-      interaction.customId === REMOVE_MEMBER_MENU &&
+      interaction.customId === TICKET_REMOVE_MEMBER_MENU &&
       userId === ticket.ownerId
     ) {
       await interaction.update({
         content: messages.cannotRemoveOwner,
         components: [],
       });
-
       return;
     }
 
@@ -888,14 +916,13 @@ export async function handleTicketSelectMenu(
           ),
         );
 
-        await sendTicketLog(
+        await writeTicketLog(
           guild,
-          language === "ar"
-            ? "تم إضافة عضو للتذكرة"
-            : "Member Added to Ticket",
-          `${channel}`,
-          target.toString(),
+          language === "ar" ? "تم إضافة عضو للتذكرة" : "Member Added to Ticket",
+          channel,
+          ticket.ownerId,
           interaction.user.toString(),
+          `Member: ${target.id}`,
         );
       } else {
         await channel.permissionOverwrites.delete(target.id);
@@ -912,14 +939,13 @@ export async function handleTicketSelectMenu(
           ),
         );
 
-        await sendTicketLog(
+        await writeTicketLog(
           guild,
-          language === "ar"
-            ? "تم إزالة عضو من التذكرة"
-            : "Member Removed from Ticket",
-          `${channel}`,
-          target.toString(),
+          language === "ar" ? "تم إزالة عضو من التذكرة" : "Member Removed from Ticket",
+          channel,
+          ticket.ownerId,
           interaction.user.toString(),
+          `Member: ${target.id}`,
         );
       }
     } catch (error) {
@@ -930,7 +956,7 @@ export async function handleTicketSelectMenu(
           ? messages.addError
           : messages.removeError,
         components: [],
-      });
+      }).catch(() => null);
     }
   }
 }
