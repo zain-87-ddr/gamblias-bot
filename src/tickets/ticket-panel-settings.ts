@@ -7,6 +7,15 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+export type TicketPanelLanguage = "ar" | "en";
+
+export type TicketServiceKey =
+  | "complaint"
+  | "staff_application"
+  | "suggestion"
+  | "girls_verification"
+  | "inquiry";
+
 export type TicketPanelLanguageSettings = {
   title: string;
   description: string;
@@ -17,10 +26,40 @@ export type TicketPanelLanguageSettings = {
   servicesDescription: string;
 };
 
+export type TicketServiceLanguageSettings = {
+  name: string;
+  description: string;
+  emoji: string;
+};
+
 export type TicketPanelSettings = {
   color: number;
+  panelMessageId?: string;
   arabic: TicketPanelLanguageSettings;
   english: TicketPanelLanguageSettings;
+  services: Record<
+    TicketServiceKey,
+    {
+      ar: TicketServiceLanguageSettings;
+      en: TicketServiceLanguageSettings;
+    }
+  >;
+};
+
+export type TicketPanelSettingsUpdate = {
+  color?: number;
+  panelMessageId?: string;
+  arabic?: Partial<TicketPanelLanguageSettings>;
+  english?: Partial<TicketPanelLanguageSettings>;
+  services?: Partial<
+    Record<
+      TicketServiceKey,
+      {
+        ar?: Partial<TicketServiceLanguageSettings>;
+        en?: Partial<TicketServiceLanguageSettings>;
+      }
+    >
+  >;
 };
 
 const DATA_PATH = join(
@@ -48,6 +87,68 @@ const defaults: TicketPanelSettings = {
     servicesTitle: "Choose a Service",
     servicesDescription: "Select the ticket type that matches your request.",
   },
+  services: {
+    complaint: {
+      ar: {
+        name: "شكوى",
+        description: "تقديم شكوى على عضو أو موقف داخل السيرفر",
+        emoji: "",
+      },
+      en: {
+        name: "Complaint",
+        description: "Report a member or an incident in the server",
+        emoji: "",
+      },
+    },
+    staff_application: {
+      ar: {
+        name: "تقديم إدارة",
+        description: "التقديم على فريق الإدارة",
+        emoji: "",
+      },
+      en: {
+        name: "Staff Application",
+        description: "Apply to join the staff team",
+        emoji: "",
+      },
+    },
+    suggestion: {
+      ar: {
+        name: "اقتراح",
+        description: "اقتراح لتطوير السيرفر",
+        emoji: "",
+      },
+      en: {
+        name: "Suggestion",
+        description: "Suggest an improvement",
+        emoji: "",
+      },
+    },
+    girls_verification: {
+      ar: {
+        name: "توثيق بنات",
+        description: "طلب توثيق الحساب كعضوة",
+        emoji: "",
+      },
+      en: {
+        name: "Girls Verification",
+        description: "Request account verification",
+        emoji: "",
+      },
+    },
+    inquiry: {
+      ar: {
+        name: "استفسار",
+        description: "أي سؤال بخصوص السيرفر",
+        emoji: "",
+      },
+      en: {
+        name: "Inquiry",
+        description: "Ask a question about the server",
+        emoji: "",
+      },
+    },
+  },
 };
 
 type Store = Record<string, TicketPanelSettings>;
@@ -59,6 +160,48 @@ function cloneDefaults(): TicketPanelSettings {
   return structuredClone(defaults);
 }
 
+function mergeSettings(
+  saved?: Partial<TicketPanelSettings>,
+): TicketPanelSettings {
+  const base = cloneDefaults();
+
+  if (!saved) return base;
+
+  const services = { ...base.services };
+
+  for (const key of Object.keys(base.services) as TicketServiceKey[]) {
+    const savedService = saved.services?.[key];
+
+    if (!savedService) continue;
+
+    services[key] = {
+      ar: {
+        ...base.services[key].ar,
+        ...savedService.ar,
+      },
+      en: {
+        ...base.services[key].en,
+        ...savedService.en,
+      },
+    };
+  }
+
+  return {
+    color:
+      Number.isInteger(saved.color) &&
+      saved.color! >= 0 &&
+      saved.color! <= 0xffffff
+        ? saved.color!
+        : base.color,
+    ...(typeof saved.panelMessageId === "string"
+      ? { panelMessageId: saved.panelMessageId }
+      : {}),
+    arabic: { ...base.arabic, ...saved.arabic },
+    english: { ...base.english, ...saved.english },
+    services,
+  };
+}
+
 async function load(): Promise<Store> {
   if (cache) return cache;
 
@@ -66,11 +209,23 @@ async function load(): Promise<Store> {
     const raw = await readFile(DATA_PATH, "utf8");
     const parsed: unknown = JSON.parse(raw);
 
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
       throw new Error("Invalid ticket panel settings file.");
     }
 
-    cache = parsed as Store;
+    cache = {};
+
+    for (const [guildId, value] of Object.entries(parsed)) {
+      if (value && typeof value === "object") {
+        cache[guildId] = mergeSettings(
+          value as Partial<TicketPanelSettings>,
+        );
+      }
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       throw error;
@@ -84,27 +239,23 @@ async function load(): Promise<Store> {
 
 async function save(store: Store): Promise<void> {
   await mkdir(dirname(DATA_PATH), { recursive: true });
-  await writeFile(DATA_PATH, JSON.stringify(store, null, 2), "utf8");
+  await writeFile(
+    DATA_PATH,
+    JSON.stringify(store, null, 2),
+    "utf8",
+  );
 }
 
 export async function getTicketPanelSettings(
   guildId: string,
 ): Promise<TicketPanelSettings> {
   const store = await load();
-  const saved = store[guildId];
-
-  if (!saved) return cloneDefaults();
-
-  return {
-    color: Number.isInteger(saved.color) ? saved.color : defaults.color,
-    arabic: { ...defaults.arabic, ...saved.arabic },
-    english: { ...defaults.english, ...saved.english },
-  };
+  return mergeSettings(store[guildId]);
 }
 
 export async function updateTicketPanelSettings(
   guildId: string,
-  updates: Partial<TicketPanelSettings>,
+  updates: TicketPanelSettingsUpdate,
 ): Promise<TicketPanelSettings> {
   let result!: TicketPanelSettings;
 
@@ -112,10 +263,36 @@ export async function updateTicketPanelSettings(
     const store = await load();
     const current = await getTicketPanelSettings(guildId);
 
+    const services = { ...current.services };
+
+    if (updates.services) {
+      for (const key of Object.keys(
+        updates.services,
+      ) as TicketServiceKey[]) {
+        const serviceUpdate = updates.services[key];
+
+        if (!serviceUpdate) continue;
+
+        services[key] = {
+          ar: {
+            ...services[key].ar,
+            ...serviceUpdate.ar,
+          },
+          en: {
+            ...services[key].en,
+            ...serviceUpdate.en,
+          },
+        };
+      }
+    }
+
     result = {
       color: updates.color ?? current.color,
+      panelMessageId:
+        updates.panelMessageId ?? current.panelMessageId,
       arabic: { ...current.arabic, ...updates.arabic },
       english: { ...current.english, ...updates.english },
+      services,
     };
 
     store[guildId] = result;
