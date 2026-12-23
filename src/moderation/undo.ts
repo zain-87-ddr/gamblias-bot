@@ -144,8 +144,7 @@ export function createUndoRow(
   const button = new ButtonBuilder()
     .setCustomId(`gamblias_undo:${id}`)
     .setLabel(BUTTON_LABELS[data.kind])
-    .setEmoji("↩️")
-    .setStyle(ButtonStyle.Danger);
+    .setStyle(ButtonStyle.Secondary);
 
   return new ActionRowBuilder<ButtonBuilder>()
     .addComponents(button);
