@@ -81,8 +81,12 @@ async function buildRoleEmbed(
       .setColor(isAdd ? 0x57f287 : 0xed4245)
       .setTitle(
         language === "ar"
-          ? isAdd ? "تم إعطاء الرتبة" : "تم إزالة الرتبة"
-          : isAdd ? "Role Added" : "Role Removed",
+          ? isAdd
+            ? "تم إعطاء الرتبة"
+            : "تم إزالة الرتبة"
+          : isAdd
+            ? "Role Added"
+            : "Role Removed",
       )
       .setDescription(
         language === "ar"
@@ -234,6 +238,14 @@ async function handleRoleCommand(
     return;
   }
 
+  if (!message.channel.isSendable()) {
+    await fail(
+      "مش قادر أبعت رسالة تأكيد في القناة دي.",
+      "Cannot send a confirmation message in this channel.",
+    );
+    return;
+  }
+
   try {
     if (isAdd) {
       await target.roles.add(role, `Role added by ${message.author.tag}`);
@@ -254,8 +266,12 @@ async function handleRoleCommand(
     await sendRoleLog(
       guild,
       language === "ar"
-        ? isAdd ? "تم إعطاء رتبة" : "تم إزالة رتبة"
-        : isAdd ? "Role added" : "Role removed",
+        ? isAdd
+          ? "تم إعطاء رتبة"
+          : "تم إزالة رتبة"
+        : isAdd
+          ? "Role added"
+          : "Role removed",
       role.toString(),
       target.toString(),
       message.member.toString(),
@@ -294,8 +310,8 @@ export function registerRoleSystem(client: Client) {
       const addRemainder = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        "رول",
-        "role",
+        ".رول",
+        ".role",
       );
 
       if (addRemainder !== null) {
@@ -306,8 +322,8 @@ export function registerRoleSystem(client: Client) {
       const removeRemainder = await getLocalizedCommandRemainder(
         message.guild.id,
         message.content,
-        "انرول",
-        "unrole",
+        ".انرول",
+        ".unrole",
       );
 
       if (removeRemainder !== null) {
