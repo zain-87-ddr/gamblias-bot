@@ -37,6 +37,7 @@ const TEXT = {
 
     emojiButton: "Server Emojis",
     chooseEmojiTarget: "Choose where to insert the emoji",
+    chooseGuildEmoji: "Choose a server emoji",
     selectEmoji: "Select an emoji",
     emojiTitle: "Insert into Title",
     emojiDescription: "Insert into Description",
@@ -46,6 +47,7 @@ const TEXT = {
     emojiFieldValue: "Insert into Field Value",
     noGuildEmojis: "This server has no available custom emojis.",
     emojiInserted: "Emoji inserted successfully.",
+    emojiInsertFailed: "Could not insert this emoji.",
 
     save: "Save",
     cancel: "Cancel",
@@ -132,6 +134,7 @@ const TEXT = {
 
     emojiButton: "إيموجيات السيرفر",
     chooseEmojiTarget: "اختر مكان إضافة الإيموجي",
+    chooseGuildEmoji: "اختر إيموجي من السيرفر",
     selectEmoji: "اختر إيموجي",
     emojiTitle: "إضافة للعنوان",
     emojiDescription: "إضافة للوصف",
@@ -141,6 +144,7 @@ const TEXT = {
     emojiFieldValue: "إضافة لمحتوى الحقل",
     noGuildEmojis: "السيرفر لا يحتوي على إيموجيات مخصصة متاحة.",
     emojiInserted: "تمت إضافة الإيموجي بنجاح.",
+    emojiInsertFailed: "تعذر إضافة الإيموجي.",
 
     save: "حفظ",
     cancel: "إلغاء",
