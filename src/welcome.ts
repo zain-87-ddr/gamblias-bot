@@ -63,7 +63,11 @@ async function createWelcomeEmbed(
       member: member.toString(),
       username: member.user.username,
       server: guild.name,
+
+      // Current and legacy variable names.
+      member_count: guild.memberCount,
       count: guild.memberCount,
+
       account_created: accountCreated,
       joined_at: joinedAt,
     },
