@@ -7,11 +7,15 @@ import {
 } from "discord.js";
 
 import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
+import {
+  applyEmbedStyle,
+  type EmbedTemplate,
+} from "../embeds/store.ts";
 
 const CATEGORY_NAMES = [
   "SYSTEM LOGS",
   "LOGS",
-  "GAMBLIAS LOGS",
+  "LOGS",
 ];
 
 const LOG_CHANNEL_NAMES = {
@@ -28,6 +32,21 @@ const LOG_CHANNEL_NAMES = {
   nickname: "nickname",
   role: "role",
 } as const;
+
+const LOG_EMBED_TEMPLATES: Record<string, EmbedTemplate> = {
+  ban: "log-ban",
+  timeout: "log-timeout",
+  warn: "log-warn",
+  clear: "log-clear",
+  automod: "log-automod",
+  member: "log-member",
+  message: "log-message",
+  vc: "log-voice",
+  ticket: "log-ticket",
+  channel: "log-channel",
+  nickname: "log-nickname",
+  role: "log-role",
+};
 
 type Language = "ar" | "en";
 
@@ -114,7 +133,7 @@ async function sendLog(
 
   const language = await getGuildLanguageOrDefault(guild.id);
 
-  const embed = new EmbedBuilder()
+  const baseEmbed = new EmbedBuilder()
     .setColor(color)
     .setTitle(text(language, title))
     .addFields(fields.map((item) => field(language, item)))
@@ -122,6 +141,21 @@ async function sendLog(
       text: `${guild.name} System`,
     })
     .setTimestamp();
+
+  const template = LOG_EMBED_TEMPLATES[channelName];
+
+  const embed = template
+    ? applyEmbedStyle(
+        guild.id,
+        template,
+        baseEmbed,
+        {
+          server: guild.name,
+          title: text(language, title),
+          channel: channelName,
+        },
+      )
+    : baseEmbed;
 
   await channel.send({ embeds: [embed] });
 }
@@ -149,10 +183,6 @@ const LABELS = {
   role: { ar: "🎭 الرتبة", en: "🎭 Role" },
 } satisfies Record<string, BilingualText>;
 
-/* =========================
-   Ban
-========================= */
-
 export async function sendBanLog(
   guild: Guild,
   memberName: string,
@@ -171,10 +201,6 @@ export async function sendBanLog(
     { name: LABELS.reason, value: reason },
   ]);
 }
-
-/* =========================
-   Timeout
-========================= */
 
 export async function sendTimeoutLog(
   guild: Guild,
@@ -196,10 +222,6 @@ export async function sendTimeoutLog(
     { name: LABELS.reason, value: reason },
   ]);
 }
-
-/* =========================
-   Warn
-========================= */
 
 export async function sendWarnLog(
   guild: Guild,
@@ -248,10 +270,6 @@ export async function sendMaxWarningLog(
   ]);
 }
 
-/* =========================
-   Clear
-========================= */
-
 export async function sendClearLog(
   guild: Guild,
   moderatorMention: string,
@@ -279,10 +297,6 @@ export async function sendClearLog(
   }, fields);
 }
 
-/* =========================
-   AutoMod
-========================= */
-
 export async function sendAutoModLog(
   guild: Guild,
   memberMention: string,
@@ -302,10 +316,6 @@ export async function sendAutoModLog(
     { name: LABELS.channel, value: channelMention, inline: true },
   ]);
 }
-
-/* =========================
-   Member
-========================= */
 
 export async function sendMemberJoinLog(
   guild: Guild,
@@ -344,10 +354,6 @@ export async function sendMemberLeaveLog(
     { name: LABELS.count, value: `\`${memberCount}\``, inline: true },
   ]);
 }
-
-/* =========================
-   Message
-========================= */
 
 export async function sendMessageDeleteLog(
   guild: Guild,
@@ -399,10 +405,6 @@ export async function sendMessageEditLog(
     { name: LABELS.new, value: newMessage.content.trim() || fallback },
   ]);
 }
-
-/* =========================
-   Voice
-========================= */
 
 export async function sendVoiceJoinLog(
   guild: Guild,
@@ -470,10 +472,6 @@ export async function sendVoiceDisconnectLog(
   ]);
 }
 
-/* =========================
-   Ticket
-========================= */
-
 export async function sendTicketLog(
   guild: Guild,
   action: string,
@@ -515,10 +513,6 @@ export async function sendTicketLog(
   }, fields);
 }
 
-/* =========================
-   Channel
-========================= */
-
 export async function sendChannelLog(
   guild: Guild,
   action: string,
@@ -549,10 +543,6 @@ export async function sendChannelLog(
   }, fields);
 }
 
-/* =========================
-   Nickname
-========================= */
-
 export async function sendNicknameLog(
   guild: Guild,
   memberMention: string,
@@ -578,10 +568,6 @@ export async function sendNicknameLog(
     en: "✏️ Nickname Changed",
   }, fields);
 }
-
-/* =========================
-   Role
-========================= */
 
 export async function sendRoleLog(
   guild: Guild,
