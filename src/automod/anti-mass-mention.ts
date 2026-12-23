@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   Events,
@@ -11,14 +10,26 @@ import {
 import { MASS_MENTION_THRESHOLD } from "./mass-mention-config.js";
 import { sendAutoModLog } from "../logs/index.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import { applyEmbedStyle } from "../embeds/store.ts";
 
 const MASS_MENTION_TIMEOUT_MS = 10 * 60 * 1000;
 const messagesBeingHandled = new Set<string>();
 
-async function massMentionEmbed(member: GuildMember) {
+async function massMentionEmbed(
+  member: GuildMember,
+  mentionCount: number,
+) {
   const language = await getGuildTextLanguage(member.guild.id);
 
-  return new EmbedBuilder()
+  const reason =
+    language === "ar"
+      ? "عمل منشن لعدد كبير من الأعضاء"
+      : "Mentioning too many members";
+
+  const duration =
+    language === "ar" ? "10 دقائق" : "10 minutes";
+
+  const embed = new EmbedBuilder()
     .setColor(0xef4444)
     .setTitle(
       language === "ar"
@@ -38,16 +49,18 @@ async function massMentionEmbed(member: GuildMember) {
       },
       {
         name: language === "ar" ? "⏳ المدة" : "⏳ Duration",
-        value: language === "ar" ? "10 دقائق" : "10 minutes",
+        value: duration,
         inline: true,
       },
       {
         name: language === "ar" ? "📝 السبب" : "📝 Reason",
-        value:
-          language === "ar"
-            ? "عمل منشن لعدد كبير من الأعضاء"
-            : "Mentioning too many members",
+        value: reason,
         inline: false,
+      },
+      {
+        name: language === "ar" ? "🔢 عدد المنشنات" : "🔢 Mention Count",
+        value: String(mentionCount),
+        inline: true,
       },
     )
     .setThumbnail(
@@ -57,6 +70,19 @@ async function massMentionEmbed(member: GuildMember) {
       }),
     )
     .setTimestamp();
+
+  return applyEmbedStyle(
+    member.guild.id,
+    "automod",
+    embed,
+    {
+      member: member.toString(),
+      reason,
+      action: language === "ar" ? "تايم أوت" : "Timeout",
+      duration,
+      count: mentionCount,
+    },
+  );
 }
 
 async function handleMassMention(message: Message) {
@@ -137,7 +163,12 @@ async function handleMassMention(message: Message) {
     if (!message.channel.isSendable()) return;
 
     await message.channel.send({
-      embeds: [await massMentionEmbed(message.member)],
+      embeds: [
+        await massMentionEmbed(
+          message.member,
+          uniqueMentionCount,
+        ),
+      ],
     });
   } finally {
     messagesBeingHandled.delete(message.id);
