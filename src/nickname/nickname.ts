@@ -10,8 +10,7 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { sendNicknameLog } from "../logs/index.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
-
-const NICKNAME_COMMAND = "n";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
 function getTargetMember(message: Message): GuildMember | null {
   if (!message.guild) return null;
@@ -30,13 +29,8 @@ function getTargetMember(message: Message): GuildMember | null {
   return null;
 }
 
-function getNickname(
-  message: Message,
-  targetMember: GuildMember,
-): string | null {
-  let content = message.content.slice(1).trim();
-
-  content = content
+function getNickname(remainder: string, targetMember: GuildMember): string | null {
+  const content = remainder
     .replace(new RegExp(`<@!?${targetMember.id}>`, "g"), "")
     .trim();
 
@@ -46,19 +40,19 @@ function getNickname(
 export function registerNicknameSystem(client: Client) {
   client.on("messageCreate", async (message) => {
     try {
-      if (message.author.bot) return;
-      if (!message.guild || !message.member) return;
+      if (message.author.bot || !message.guild || !message.member) return;
+
+      const remainder = await getLocalizedCommandRemainder(
+        message.guild.id,
+        message.content,
+        "n",
+        "n",
+      );
+
+      if (remainder === null) return;
 
       const language = await getGuildTextLanguage(message.guild.id);
       const t = (ar: string, en: string) => language === "ar" ? ar : en;
-
-      const content = message.content.trim();
-
-      if (!content.toLowerCase().startsWith(NICKNAME_COMMAND)) return;
-
-      const nextCharacter = content.charAt(1);
-
-      if (nextCharacter && !/\s|<|@/.test(nextCharacter)) return;
 
       if (!hasBotPermission(message.guild.id, message.member, "members.nickname")) {
         await message.reply({
@@ -82,7 +76,7 @@ export function registerNicknameSystem(client: Client) {
         return;
       }
 
-      const nickname = getNickname(message, targetMember);
+      const nickname = getNickname(remainder, targetMember);
 
       if (!nickname) {
         await message.reply({
