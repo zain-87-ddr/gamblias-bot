@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   PermissionFlagsBits,
@@ -11,6 +10,7 @@ import {
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { sendNicknameLog } from "../logs/index.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
+import { canManageMemberByHierarchy } from "../moderation/hierarchy.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
@@ -83,6 +83,16 @@ export function registerNicknameSystem(client: Client) {
           content: t(
             "لازم تعمل منشن للعضو أو تعمل Reply على رسالته.\n\nمثال:\n`n @العضو الاسم الجديد`\n\nأو Reply:\n`n الاسم الجديد`",
             "You must mention the member or reply to their message.\n\nExample:\n`n @member new nickname`\n\nOr reply:\n`n new nickname`",
+          ),
+        });
+        return;
+      }
+
+      if (!canManageMemberByHierarchy(message.member, targetMember)) {
+        await message.reply({
+          content: t(
+            "🚫 لا يمكنك تغيير اسم عضو رتبته أعلى منك أو مساوية لرتبتك.",
+            "🚫 You cannot change the nickname of a member whose highest role is equal to or higher than yours.",
           ),
         });
         return;
