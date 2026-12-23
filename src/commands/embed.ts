@@ -1,4 +1,3 @@
-
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -33,6 +32,7 @@ import {
 } from "../embeds/store.ts";
 
 import { EMBED_TEMPLATES } from "../embeds/catalog.ts";
+
 import {
   embedEditorText,
   type EmbedEditorTextKey,
@@ -62,6 +62,7 @@ type Draft = {
   template: EmbedTemplate;
   style: EmbedStyle;
   language: GuildLanguage;
+  selectedFieldIndex?: number;
 };
 
 type EditorInteraction =
@@ -105,7 +106,9 @@ function buildPreview(style: EmbedStyle, draft: Draft): ContainerBuilder {
         ? {
             name: style.author.name,
             ...(style.author.url ? { url: style.author.url } : {}),
-            ...(style.author.iconURL ? { iconURL: style.author.iconURL } : {}),
+            ...(style.author.iconURL
+              ? { iconURL: style.author.iconURL }
+              : {}),
           }
         : null,
     );
@@ -116,7 +119,9 @@ function buildPreview(style: EmbedStyle, draft: Draft): ContainerBuilder {
       style.footer.text
         ? {
             text: style.footer.text,
-            ...(style.footer.iconURL ? { iconURL: style.footer.iconURL } : {}),
+            ...(style.footer.iconURL
+              ? { iconURL: style.footer.iconURL }
+              : {}),
           }
         : null,
     );
@@ -170,51 +175,118 @@ function buildEditor(draftId: string, draft: Draft) {
       })),
     );
 
+  const editorActions = new StringSelectMenuBuilder()
+    .setCustomId(`embed_editor_action:${draftId}`)
+    .setPlaceholder(tr(draft, "manageFields"))
+    .addOptions(
+      {
+        label: tr(draft, "titleButton"),
+        value: "title",
+      },
+      {
+        label: tr(draft, "descriptionButton"),
+        value: "description",
+      },
+      {
+        label: tr(draft, "authorButton"),
+        value: "author",
+      },
+      {
+        label: tr(draft, "footerButton"),
+        value: "footer",
+      },
+      {
+        label: tr(draft, "separatorsButton"),
+        value: "separators",
+      },
+      {
+        label: tr(draft, "imageButton"),
+        value: "image",
+      },
+      {
+        label: tr(draft, "thumbnailButton"),
+        value: "thumbnail",
+      },
+      {
+        label: tr(draft, "colorButton"),
+        value: "color",
+      },
+      {
+        label: tr(draft, "timestampButton"),
+        value: "timestamp",
+      },
+    );
+
+  const fields = draft.style.fields ?? [];
+
+  const fieldSelector = new StringSelectMenuBuilder()
+    .setCustomId(`embed_field_select:${draftId}`)
+    .setPlaceholder(tr(draft, "selectField"))
+    .setDisabled(fields.length === 0);
+
+  if (fields.length > 0) {
+    fieldSelector.addOptions(
+      fields.map((field, index) => ({
+        label: `${index + 1}. ${field.name}`.slice(0, 100),
+        description: field.value.slice(0, 100),
+        value: String(index),
+        default: index === draft.selectedFieldIndex,
+      })),
+    );
+  } else {
+    fieldSelector.addOptions({
+      label: tr(draft, "noFields"),
+      value: "none",
+    });
+  }
+
+  const fieldActions = new StringSelectMenuBuilder()
+    .setCustomId(`embed_field_action:${draftId}`)
+    .setPlaceholder(tr(draft, "fieldActionTitle"))
+    .addOptions(
+      {
+        label: tr(draft, "addField"),
+        value: "add",
+      },
+      {
+        label: tr(draft, "addInline"),
+        value: "add-inline",
+      },
+      {
+        label: tr(draft, "editField"),
+        value: "edit",
+      },
+      {
+        label: tr(draft, "deleteField"),
+        value: "delete",
+      },
+      {
+        label: tr(draft, "moveFieldUp"),
+        value: "up",
+      },
+      {
+        label: tr(draft, "moveFieldDown"),
+        value: "down",
+      },
+      {
+        label: tr(draft, "clearFields"),
+        value: "clear",
+      },
+    );
+
   const row1 = new ActionRowBuilder<StringSelectMenuBuilder>()
     .addComponents(templateMenu);
 
-  const button = (
-    action: string,
-    label: string,
-    style = ButtonStyle.Secondary,
-  ) =>
-    new ButtonBuilder()
-      .setCustomId(`embed_edit:${action}:${draftId}`)
-      .setLabel(label)
-      .setStyle(style);
+  const row2 = new ActionRowBuilder<StringSelectMenuBuilder>()
+    .addComponents(editorActions);
 
-  const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    button("title", tr(draft, "titleButton")),
-    button("description", tr(draft, "descriptionButton")),
-  );
+  const row3 = new ActionRowBuilder<StringSelectMenuBuilder>()
+    .addComponents(fieldSelector);
 
-  const row3 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    button("author", tr(draft, "authorButton")),
-    button("footer", tr(draft, "footerButton")),
-    button("separators", tr(draft, "separatorsButton")),
-  );
-
-  const row4 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    button("image", tr(draft, "imageButton")),
-    button("thumbnail", tr(draft, "thumbnailButton")),
-    button("color", tr(draft, "colorButton")),
-    new ButtonBuilder()
-      .setCustomId(`embed_timestamp:${draftId}`)
-      .setLabel(tr(draft, "timestampButton"))
-      .setStyle(
-        draft.style.timestamp
-          ? ButtonStyle.Success
-          : ButtonStyle.Secondary,
-      ),
-  );
+  const row4 = new ActionRowBuilder<StringSelectMenuBuilder>()
+    .addComponents(fieldActions);
 
   const row5 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    button("field", tr(draft, "addField")),
-    button("inline", tr(draft, "addInline")),
-    new ButtonBuilder()
-      .setCustomId(`embed_clear_fields:${draftId}`)
-      .setLabel(tr(draft, "clearFields"))
-      .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId(`embed_save:${draftId}`)
       .setLabel(tr(draft, "save"))
@@ -230,7 +302,9 @@ function buildEditor(draftId: string, draft: Draft) {
   );
 
   const templateName = template
-    ? draft.language === "ar" ? template.ar : template.en
+    ? draft.language === "ar"
+      ? template.ar
+      : template.en
     : draft.template;
 
   const placeholders = template?.placeholders.join(" • ") ?? "";
@@ -240,7 +314,7 @@ function buildEditor(draftId: string, draft: Draft) {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `## ${tr(draft, "title")}\n` +
-        `${tr(draft, "editing")}: **${templateName}**`,
+          `${tr(draft, "editing")}: **${templateName}**`,
       ),
     )
     .addSeparatorComponents(
@@ -251,8 +325,8 @@ function buildEditor(draftId: string, draft: Draft) {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `**${tr(draft, "variables")}:**\n` +
-        `\`${placeholders || tr(draft, "noVariables")}\`\n\n` +
-        tr(draft, "variableHelp"),
+          `\`${placeholders || tr(draft, "noVariables")}\`\n\n` +
+          tr(draft, "variableHelp"),
       ),
     );
 
@@ -328,19 +402,226 @@ function getDraftId(customId: string): string | undefined {
 
   if (
     prefix === "embed_template" ||
-    prefix === "embed_clear_fields" ||
+    prefix === "embed_field_select" ||
+    prefix === "embed_field_action" ||
+    prefix === "embed_editor_action" ||
     prefix === "embed_save" ||
-    prefix === "embed_cancel" ||
-    prefix === "embed_timestamp"
+    prefix === "embed_cancel"
   ) {
     return parts[1];
   }
 
-  if (prefix === "embed_edit" || prefix === "embed_modal") {
+  if (prefix === "embed_modal") {
     return parts[2];
   }
 
   return undefined;
+}
+
+function buildEditorModal(
+  draftId: string,
+  draft: Draft,
+  action: string,
+): ModalBuilder | null {
+  switch (action) {
+    case "title":
+      return createModal(draftId, "title", tr(draft, "editTitle"), [
+        createInput(
+          "value",
+          tr(draft, "titleLabel"),
+          draft.style.title,
+          TextInputStyle.Short,
+          false,
+          256,
+        ),
+      ]);
+
+    case "description":
+      return createModal(
+        draftId,
+        "description",
+        tr(draft, "editDescription"),
+        [
+          createInput(
+            "value",
+            tr(draft, "descriptionLabel"),
+            draft.style.description,
+            TextInputStyle.Paragraph,
+            false,
+            4000,
+          ),
+        ],
+      );
+
+    case "author":
+      return createModal(draftId, "author", tr(draft, "editAuthor"), [
+        createInput(
+          "name",
+          tr(draft, "authorName"),
+          draft.style.author?.name,
+          TextInputStyle.Short,
+          false,
+          256,
+        ),
+        createInput(
+          "url",
+          tr(draft, "authorUrl"),
+          draft.style.author?.url,
+          TextInputStyle.Short,
+          false,
+          500,
+        ),
+        createInput(
+          "icon",
+          tr(draft, "authorIcon"),
+          draft.style.author?.iconURL,
+          TextInputStyle.Short,
+          false,
+          500,
+        ),
+      ]);
+
+    case "footer":
+      return createModal(draftId, "footer", tr(draft, "editFooter"), [
+        createInput(
+          "text",
+          tr(draft, "footerText"),
+          draft.style.footer?.text,
+          TextInputStyle.Short,
+          false,
+          2048,
+        ),
+        createInput(
+          "icon",
+          tr(draft, "footerIcon"),
+          draft.style.footer?.iconURL,
+          TextInputStyle.Short,
+          false,
+          500,
+        ),
+      ]);
+
+    case "separators":
+      return createModal(
+        draftId,
+        "separators",
+        tr(draft, "editSeparators"),
+        [
+          createInput(
+            "positions",
+            tr(draft, "separatorPositions"),
+            (draft.style.separators ?? DEFAULT_EMBED_SEPARATORS).join(", "),
+            TextInputStyle.Short,
+            false,
+            300,
+          ),
+        ],
+      );
+
+    case "image":
+    case "thumbnail":
+      return createModal(
+        draftId,
+        action,
+        action === "image"
+          ? tr(draft, "editImage")
+          : tr(draft, "editThumbnail"),
+        [
+          createInput(
+            "url",
+            action === "image"
+              ? tr(draft, "imageUrl")
+              : tr(draft, "thumbnailUrl"),
+            action === "image"
+              ? draft.style.image
+              : draft.style.thumbnail,
+            TextInputStyle.Short,
+            false,
+            500,
+          ),
+        ],
+      );
+
+    case "color":
+      return createModal(draftId, "color", tr(draft, "editColor"), [
+        createInput(
+          "value",
+          tr(draft, "colorValue"),
+          draft.style.color === undefined
+            ? ""
+            : `#${draft.style.color.toString(16).padStart(6, "0")}`,
+          TextInputStyle.Short,
+          false,
+          7,
+        ),
+      ]);
+
+    case "field":
+    case "inline":
+      return createModal(
+        draftId,
+        action,
+        action === "inline"
+          ? tr(draft, "addInlineTitle")
+          : tr(draft, "addFieldTitle"),
+        [
+          createInput(
+            "name",
+            tr(draft, "fieldName"),
+            undefined,
+            TextInputStyle.Short,
+            true,
+            256,
+          ),
+          createInput(
+            "value",
+            tr(draft, "fieldValue"),
+            undefined,
+            TextInputStyle.Paragraph,
+            true,
+            1024,
+          ),
+        ],
+      );
+
+    case "edit-field": {
+      const index = draft.selectedFieldIndex;
+      const field = index === undefined
+        ? undefined
+        : draft.style.fields?.[index];
+
+      if (!field) {
+        return null;
+      }
+
+      return createModal(
+        draftId,
+        "edit-field",
+        tr(draft, "editFieldTitle"),
+        [
+          createInput(
+            "name",
+            tr(draft, "fieldName"),
+            field.name,
+            TextInputStyle.Short,
+            true,
+            256,
+          ),
+          createInput(
+            "value",
+            tr(draft, "fieldValue"),
+            field.value,
+            TextInputStyle.Paragraph,
+            true,
+            1024,
+          ),
+        ],
+      );
+    }
+
+    default:
+      return null;
+  }
 }
 
 export const embedCommand: BotCommand = {
@@ -360,7 +641,11 @@ export const embedCommand: BotCommand = {
       return;
     }
 
-    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+    if (
+      !interaction.memberPermissions?.has(
+        PermissionFlagsBits.ManageGuild,
+      )
+    ) {
       await interaction.reply({
         content: "You need Manage Server permission to use this command.",
         ephemeral: true,
@@ -368,7 +653,10 @@ export const embedCommand: BotCommand = {
       return;
     }
 
-    const language = await getGuildLanguageOrDefault(interaction.guild.id);
+    const language = await getGuildLanguageOrDefault(
+      interaction.guild.id,
+    );
+
     const draftId = interaction.id.slice(-12);
     const template: EmbedTemplate = "warning";
 
@@ -410,7 +698,12 @@ export async function handleEmbedInteraction(
 
   if (!draft) {
     await interaction.reply({
-      content: "This editor has expired. Run /embed again.",
+      content: tr(
+        {
+          language: "en",
+        } as Draft,
+        "expired",
+      ),
       ephemeral: true,
     });
     return true;
@@ -425,67 +718,210 @@ export async function handleEmbedInteraction(
   }
 
   if (interaction.isStringSelectMenu()) {
-    if (prefix !== "embed_template") {
+    if (prefix === "embed_template") {
+      const template = interaction.values[0] as EmbedTemplate;
+
+      if (
+        !EMBED_TEMPLATES.some((item) => item.value === template)
+      ) {
+        await interaction.reply({
+          content: tr(draft, "unknownTemplate"),
+          ephemeral: true,
+        });
+        return true;
+      }
+
+      draft.template = template;
+      draft.selectedFieldIndex = undefined;
+      draft.style = structuredClone(
+        getEmbedStyle(draft.guildId, template) ?? {},
+      );
+
+      await interaction.update(buildEditor(draftId, draft));
+      return true;
+    }
+
+    if (prefix === "embed_field_select") {
+      const index = Number(interaction.values[0]);
+
+      if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= (draft.style.fields?.length ?? 0)
+      ) {
+        await interaction.reply({
+          content: tr(draft, "chooseFieldFirst"),
+          ephemeral: true,
+        });
+        return true;
+      }
+
+      draft.selectedFieldIndex = index;
+
+      await interaction.update(buildEditor(draftId, draft));
+      return true;
+    }
+
+    if (prefix === "embed_editor_action") {
+      const action = interaction.values[0];
+
+      if (action === "timestamp") {
+        draft.style.timestamp = !draft.style.timestamp;
+
+        await interaction.update(buildEditor(draftId, draft));
+        return true;
+      }
+
+      const modal = buildEditorModal(draftId, draft, action);
+
+      if (!modal) {
+        return false;
+      }
+
+      await interaction.showModal(modal);
+      return true;
+    }
+
+    if (prefix === "embed_field_action") {
+      const action = interaction.values[0];
+
+      if (action === "add" || action === "add-inline") {
+        const modal = buildEditorModal(
+          draftId,
+          draft,
+          action === "add" ? "field" : "inline",
+        );
+
+        if (!modal) {
+          return false;
+        }
+
+        await interaction.showModal(modal);
+        return true;
+      }
+
+      if (action === "clear") {
+        draft.style.fields = [];
+        draft.selectedFieldIndex = undefined;
+
+        await interaction.update(buildEditor(draftId, draft));
+        return true;
+      }
+
+      const fields = draft.style.fields ?? [];
+      const index = draft.selectedFieldIndex;
+
+      if (
+        index === undefined ||
+        index < 0 ||
+        index >= fields.length
+      ) {
+        await interaction.reply({
+          content: tr(draft, "chooseFieldFirst"),
+          ephemeral: true,
+        });
+        return true;
+      }
+
+      if (action === "edit") {
+        const modal = buildEditorModal(
+          draftId,
+          draft,
+          "edit-field",
+        );
+
+        if (!modal) {
+          return false;
+        }
+
+        await interaction.showModal(modal);
+        return true;
+      }
+
+      if (action === "delete") {
+        fields.splice(index, 1);
+
+        draft.selectedFieldIndex =
+          fields.length === 0
+            ? undefined
+            : Math.min(index, fields.length - 1);
+
+        await interaction.update(buildEditor(draftId, draft));
+        return true;
+      }
+
+      if (action === "up") {
+        if (index > 0) {
+          [fields[index - 1], fields[index]] = [
+            fields[index],
+            fields[index - 1],
+          ];
+
+          draft.selectedFieldIndex = index - 1;
+        }
+
+        await interaction.update(buildEditor(draftId, draft));
+        return true;
+      }
+
+      if (action === "down") {
+        if (index < fields.length - 1) {
+          [fields[index + 1], fields[index]] = [
+            fields[index],
+            fields[index + 1],
+          ];
+
+          draft.selectedFieldIndex = index + 1;
+        }
+
+        await interaction.update(buildEditor(draftId, draft));
+        return true;
+      }
+
       return false;
     }
 
-    const template = interaction.values[0] as EmbedTemplate;
-
-    if (!EMBED_TEMPLATES.some((item) => item.value === template)) {
-      await interaction.reply({
-        content: tr(draft, "unknownTemplate"),
-        ephemeral: true,
-      });
-      return true;
-    }
-
-    draft.template = template;
-    draft.style = structuredClone(
-      getEmbedStyle(draft.guildId, template) ?? {},
-    );
-
-    await interaction.update(buildEditor(draftId, draft));
-    return true;
+    return false;
   }
 
   if (interaction.isButton()) {
-    if (prefix === "embed_timestamp") {
-      draft.style.timestamp = !draft.style.timestamp;
-      await interaction.update(buildEditor(draftId, draft));
-      return true;
-    }
-
-    if (prefix === "embed_clear_fields") {
-      draft.style.fields = [];
-      await interaction.update(buildEditor(draftId, draft));
-      return true;
-    }
-
     if (prefix === "embed_save") {
-      saveEmbedStyle(draft.guildId, draft.template, draft.style);
+      saveEmbedStyle(
+        draft.guildId,
+        draft.template,
+        draft.style,
+      );
+
       drafts.delete(draftId);
 
       const template = EMBED_TEMPLATES.find(
         (item) => item.value === draft.template,
       );
+
       const templateName = template
-        ? draft.language === "ar" ? template.ar : template.en
+        ? draft.language === "ar"
+          ? template.ar
+          : template.en
         : draft.template;
 
       await interaction.update({
         components: [
           createStatusContainer(
             tr(draft, "saved"),
-            tr(draft, "savedDescription", { template: templateName }),
+            tr(draft, "savedDescription", {
+              template: templateName,
+            }),
             0x57f287,
           ),
         ],
       });
+
       return true;
     }
 
     if (prefix === "embed_cancel") {
       drafts.delete(draftId);
+
       await interaction.update({
         components: [
           createStatusContainer(
@@ -495,110 +931,11 @@ export async function handleEmbedInteraction(
           ),
         ],
       });
+
       return true;
     }
 
-    if (prefix !== "embed_edit") {
-      return false;
-    }
-
-    const action = parts[1];
-    let modal: ModalBuilder | null = null;
-
-    switch (action) {
-      case "title":
-        modal = createModal(draftId, "title", tr(draft, "editTitle"), [
-          createInput("value", tr(draft, "titleLabel"), draft.style.title, TextInputStyle.Short, false, 256),
-        ]);
-        break;
-
-      case "description":
-        modal = createModal(draftId, "description", tr(draft, "editDescription"), [
-          createInput("value", tr(draft, "descriptionLabel"), draft.style.description, TextInputStyle.Paragraph, false, 4000),
-        ]);
-        break;
-
-      case "author":
-        modal = createModal(draftId, "author", tr(draft, "editAuthor"), [
-          createInput("name", tr(draft, "authorName"), draft.style.author?.name, TextInputStyle.Short, false, 256),
-          createInput("url", tr(draft, "authorUrl"), draft.style.author?.url, TextInputStyle.Short, false, 500),
-          createInput("icon", tr(draft, "authorIcon"), draft.style.author?.iconURL, TextInputStyle.Short, false, 500),
-        ]);
-        break;
-
-      case "footer":
-        modal = createModal(draftId, "footer", tr(draft, "editFooter"), [
-          createInput("text", tr(draft, "footerText"), draft.style.footer?.text, TextInputStyle.Short, false, 2048),
-          createInput("icon", tr(draft, "footerIcon"), draft.style.footer?.iconURL, TextInputStyle.Short, false, 500),
-        ]);
-        break;
-
-      case "separators":
-        modal = createModal(draftId, "separators", tr(draft, "editSeparators"), [
-          createInput(
-            "positions",
-            tr(draft, "separatorPositions"),
-            (draft.style.separators ?? DEFAULT_EMBED_SEPARATORS).join(", "),
-            TextInputStyle.Short,
-            false,
-            300,
-          ),
-        ]);
-        break;
-
-      case "image":
-      case "thumbnail":
-        modal = createModal(
-          draftId,
-          action,
-          action === "image" ? tr(draft, "editImage") : tr(draft, "editThumbnail"),
-          [
-            createInput(
-              "url",
-              action === "image" ? tr(draft, "imageUrl") : tr(draft, "thumbnailUrl"),
-              action === "image" ? draft.style.image : draft.style.thumbnail,
-              TextInputStyle.Short,
-              false,
-              500,
-            ),
-          ],
-        );
-        break;
-
-      case "color":
-        modal = createModal(draftId, "color", tr(draft, "editColor"), [
-          createInput(
-            "value",
-            tr(draft, "colorValue"),
-            draft.style.color === undefined
-              ? ""
-              : `#${draft.style.color.toString(16).padStart(6, "0")}`,
-            TextInputStyle.Short,
-            false,
-            7,
-          ),
-        ]);
-        break;
-
-      case "field":
-      case "inline":
-        modal = createModal(
-          draftId,
-          action,
-          action === "inline" ? tr(draft, "addInlineTitle") : tr(draft, "addFieldTitle"),
-          [
-            createInput("name", tr(draft, "fieldName"), undefined, TextInputStyle.Short, true, 256),
-            createInput("value", tr(draft, "fieldValue"), undefined, TextInputStyle.Paragraph, true, 1024),
-          ],
-        );
-        break;
-
-      default:
-        return false;
-    }
-
-    await interaction.showModal(modal);
-    return true;
+    return false;
   }
 
   if (interaction.isModalSubmit()) {
@@ -607,6 +944,7 @@ export async function handleEmbedInteraction(
     }
 
     const action = parts[1];
+
     const get = (id: string) =>
       interaction.fields.getTextInputValue(id).trim();
 
@@ -624,7 +962,10 @@ export async function handleEmbedInteraction(
         const url = get("url");
         const iconURL = get("icon");
 
-        if ((url && !validUrl(url)) || (iconURL && !validUrl(iconURL))) {
+        if (
+          (url && !validUrl(url)) ||
+          (iconURL && !validUrl(iconURL))
+        ) {
           await interaction.reply({
             content: tr(draft, "invalidAuthorUrl"),
             ephemeral: true,
@@ -641,6 +982,7 @@ export async function handleEmbedInteraction(
             ...(iconURL ? { iconURL } : {}),
           };
         }
+
         break;
       }
 
@@ -664,6 +1006,7 @@ export async function handleEmbedInteraction(
             ...(iconURL ? { iconURL } : {}),
           };
         }
+
         break;
       }
 
@@ -676,11 +1019,19 @@ export async function handleEmbedInteraction(
         }
 
         const positions = [
-          ...new Set(raw.split(",").map((item) => item.trim()).filter(Boolean)),
+          ...new Set(
+            raw
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean),
+          ),
         ];
 
         const invalid = positions.filter(
-          (item) => !SEPARATOR_POSITIONS.includes(item as EmbedSeparatorPosition),
+          (item) =>
+            !SEPARATOR_POSITIONS.includes(
+              item as EmbedSeparatorPosition,
+            ),
         );
 
         if (invalid.length > 0) {
@@ -694,7 +1045,9 @@ export async function handleEmbedInteraction(
           return true;
         }
 
-        draft.style.separators = positions as EmbedSeparatorPosition[];
+        draft.style.separators =
+          positions as EmbedSeparatorPosition[];
+
         break;
       }
 
@@ -715,6 +1068,7 @@ export async function handleEmbedInteraction(
         } else {
           draft.style.thumbnail = url;
         }
+
         break;
       }
 
@@ -760,6 +1114,31 @@ export async function handleEmbedInteraction(
           value,
           inline: action === "inline",
         });
+
+        draft.selectedFieldIndex =
+          draft.style.fields.length - 1;
+
+        break;
+      }
+
+      case "edit-field": {
+        const index = draft.selectedFieldIndex;
+        const field =
+          index === undefined
+            ? undefined
+            : draft.style.fields?.[index];
+
+        if (!field) {
+          await interaction.reply({
+            content: tr(draft, "chooseFieldFirst"),
+            ephemeral: true,
+          });
+          return true;
+        }
+
+        field.name = get("name");
+        field.value = get("value");
+
         break;
       }
 
