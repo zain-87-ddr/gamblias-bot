@@ -1,3 +1,4 @@
+
 import {
   mkdir,
   readFile,
@@ -18,6 +19,7 @@ export type GuildLanguage = "ar" | "en";
 
 export type GuildSettings = {
   language?: GuildLanguage;
+  welcomeChannelId?: string;
   setupCompletedAt?: number;
   updatedAt?: number;
 };
@@ -67,6 +69,7 @@ async function loadStore(): Promise<GuildSettingsStore> {
       }
 
       const language = rawSettings.language;
+      const welcomeChannelId = rawSettings.welcomeChannelId;
 
       if (
         language !== undefined &&
@@ -79,6 +82,9 @@ async function loadStore(): Promise<GuildSettingsStore> {
 
       store[guildId] = {
         ...(language === undefined ? {} : { language }),
+        ...(typeof welcomeChannelId === "string"
+          ? { welcomeChannelId }
+          : {}),
         ...(typeof rawSettings.setupCompletedAt === "number"
           ? { setupCompletedAt: rawSettings.setupCompletedAt }
           : {}),
@@ -162,13 +168,38 @@ export async function getGuildLanguage(
   return settings.language ?? null;
 }
 
-/**
- * Returns the configured language, or English before initial setup.
- */
 export async function getGuildLanguageOrDefault(
   guildId: string,
 ): Promise<GuildLanguage> {
   return (await getGuildLanguage(guildId)) ?? "en";
+}
+
+export async function getWelcomeChannelId(
+  guildId: string,
+): Promise<string | null> {
+  const settings = await getGuildSettings(guildId);
+
+  return settings.welcomeChannelId ?? null;
+}
+
+export function setWelcomeChannelId(
+  guildId: string,
+  channelId: string,
+): Promise<GuildSettings> {
+  return updateStore((store) => {
+    const now = Date.now();
+    const previous = store[guildId] ?? {};
+
+    const updated: GuildSettings = {
+      ...previous,
+      welcomeChannelId: channelId,
+      updatedAt: now,
+    };
+
+    store[guildId] = updated;
+
+    return { ...updated };
+  });
 }
 
 export function setGuildLanguage(
