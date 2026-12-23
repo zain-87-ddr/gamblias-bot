@@ -553,10 +553,17 @@ export function registerTicketPanelFlow(client: Client) {
         const languageSettings =
           language === "ar" ? settings.arabic : settings.english;
 
-        const embed = new EmbedBuilder()
-          .setColor(settings.color)
-          .setTitle(languageSettings.servicesTitle)
-          .setDescription(languageSettings.servicesDescription);
+        const embed = applyEmbedStyle(
+          interaction.guild.id,
+          "ticket-services",
+          new EmbedBuilder()
+            .setColor(settings.color)
+            .setTitle(languageSettings.servicesTitle)
+            .setDescription(languageSettings.servicesDescription),
+          {
+            server: interaction.guild.name,
+          },
+        );
 
         await interaction.reply({
           embeds: [embed],
