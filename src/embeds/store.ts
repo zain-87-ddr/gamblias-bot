@@ -11,6 +11,7 @@ import {
 
 export type EmbedTemplate =
   | "system"
+  | "setup"
   | "warning"
   | "max-warning"
   | "timeout"
