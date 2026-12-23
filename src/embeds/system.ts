@@ -1,6 +1,7 @@
 import {
   EmbedBuilder,
   Events,
+  Message,
   MessageFlags,
   TextChannel,
   TextDisplayBuilder,
@@ -274,6 +275,37 @@ export function installEmbedPolicy(
           payload,
           this.guildId ?? this.guild?.id,
           false,
+        ),
+        ...args,
+      );
+    };
+  }
+
+  /*
+   * اعتراض message.edit
+   *
+   * مهم لتحديث لوحة التكت بعد تعديل إعداداتها،
+   * ولمنع رجوع الرسائل المعدّلة للتصميم القديم.
+   */
+  const messagePrototype =
+    Message.prototype as any;
+
+  const originalMessageEdit =
+    messagePrototype.edit;
+
+  if (
+    typeof originalMessageEdit === "function"
+  ) {
+    messagePrototype.edit = function (
+      payload: any,
+      ...args: any[]
+    ) {
+      return originalMessageEdit.call(
+        this,
+        convertToComponentsV2(
+          payload,
+          this.guildId ?? this.guild?.id,
+          true,
         ),
         ...args,
       );
