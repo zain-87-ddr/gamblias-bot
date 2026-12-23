@@ -12,9 +12,7 @@ import { removeWarning } from "../warnings/store.ts";
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
-
-const UNWARN_COMMAND = "انورن";
-const UNTIMEOUT_COMMAND = "انتايم";
+import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
 type RemovalTarget = {
   target: GuildMember | null;
@@ -28,17 +26,6 @@ async function reply(
   await sendTemporaryReply(
     message,
     content,
-  );
-}
-
-function isCommand(
-  content: string,
-  command: string,
-) {
-  return (
-    content === command ||
-    content.startsWith(`${command} `) ||
-    content.startsWith(`${command}\n`)
   );
 }
 
@@ -319,9 +306,14 @@ async function handleUnwarn(
     return;
   }
 
-  const content = message.content.trim();
+  const input = await getLocalizedCommandRemainder(
+    message.guild.id,
+    message.content,
+    "انورن",
+    "unw",
+  );
 
-  if (!isCommand(content, UNWARN_COMMAND)) {
+  if (input === null) {
     return;
   }
 
@@ -339,10 +331,6 @@ async function handleUnwarn(
 
     return;
   }
-
-  const input = content
-    .slice(UNWARN_COMMAND.length)
-    .trim();
 
   const resolved =
     await resolveAndValidateTarget(
@@ -426,9 +414,14 @@ async function handleUntimeout(
     return;
   }
 
-  const content = message.content.trim();
+  const input = await getLocalizedCommandRemainder(
+    message.guild.id,
+    message.content,
+    "انتايم",
+    "unt",
+  );
 
-  if (!isCommand(content, UNTIMEOUT_COMMAND)) {
+  if (input === null) {
     return;
   }
 
@@ -446,10 +439,6 @@ async function handleUntimeout(
 
     return;
   }
-
-  const input = content
-    .slice(UNTIMEOUT_COMMAND.length)
-    .trim();
 
   const resolved =
     await resolveAndValidateTarget(
@@ -537,26 +526,34 @@ export function registerRemovalSystem(
           error,
         );
 
-        if (
-          message.guild &&
-          message.content
-            .trim()
-            .startsWith(UNWARN_COMMAND)
-        ) {
-          await reply(
-            message,
-            "حدث خطأ أثناء تنفيذ إزالة التحذير. يرجى المحاولة مرة أخرى.",
-          );
-        } else if (
-          message.guild &&
-          message.content
-            .trim()
-            .startsWith(UNTIMEOUT_COMMAND)
-        ) {
-          await reply(
-            message,
-            "حدث خطأ أثناء تنفيذ إزالة التايم. يرجى المحاولة مرة أخرى.",
-          );
+        if (message.guild && message.member) {
+          const unwarnInput =
+            await getLocalizedCommandRemainder(
+              message.guild.id,
+              message.content,
+              "انورن",
+              "unw",
+            );
+
+          const untimeoutInput =
+            await getLocalizedCommandRemainder(
+              message.guild.id,
+              message.content,
+              "انتايم",
+              "unt",
+            );
+
+          if (unwarnInput !== null) {
+            await reply(
+              message,
+              "حدث خطأ أثناء تنفيذ إزالة التحذير. يرجى المحاولة مرة أخرى.",
+            );
+          } else if (untimeoutInput !== null) {
+            await reply(
+              message,
+              "حدث خطأ أثناء تنفيذ إزالة التايم. يرجى المحاولة مرة أخرى.",
+            );
+          }
         }
       }
     },
