@@ -156,7 +156,15 @@ export const EMBED_TEMPLATES: EmbedTemplateOption[] = [
     value: "log-ticket",
     en: "Ticket Logs",
     ar: "سجلات التذاكر",
-    placeholders: ["{member}", "{ticket}", "{channel}", "{moderator}"],
+    placeholders: [
+      "{server}",
+      "{member}",
+      "{ticket}",
+      "{channel}",
+      "{moderator}",
+      "{action}",
+      "{type}",
+    ],
   },
   {
     value: "log-channel",
