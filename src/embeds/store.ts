@@ -23,6 +23,19 @@ export type EmbedTemplate =
   | "lock"
   | "unlock"
   | "nickname"
+  | "welcome"
+  | "log-ban"
+  | "log-timeout"
+  | "log-warn"
+  | "log-clear"
+  | "log-automod"
+  | "log-member"
+  | "log-message"
+  | "log-voice"
+  | "log-ticket"
+  | "log-channel"
+  | "log-nickname"
+  | "log-role"
   | "ticket-panel"
   | "ticket-open";
 
@@ -87,9 +100,19 @@ const FILE_PATH = resolve(
 
 function readStore(): Store {
   try {
-    return JSON.parse(
+    const parsed: unknown = JSON.parse(
       readFileSync(FILE_PATH, "utf8"),
-    ) as Store;
+    );
+
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
+      return {};
+    }
+
+    return parsed as Store;
   } catch {
     return {};
   }
@@ -122,7 +145,7 @@ export function saveEmbedStyle(
   const store = readStore();
 
   store[guildId] ??= {};
-  store[guildId][template] = style;
+  store[guildId][template] = structuredClone(style);
 
   writeStore(store);
 }
@@ -150,10 +173,7 @@ export function applyEmbedStyle(
   embed: import("discord.js").EmbedBuilder,
   variables: EmbedVariables = {},
 ): import("discord.js").EmbedBuilder {
-  const style = getEmbedStyle(
-    guildId,
-    template,
-  );
+  const style = getEmbedStyle(guildId, template);
 
   if (!style) {
     return embed;
@@ -161,19 +181,13 @@ export function applyEmbedStyle(
 
   if (style.title !== undefined) {
     embed.setTitle(
-      replaceEmbedVariables(
-        style.title,
-        variables,
-      ) || null,
+      replaceEmbedVariables(style.title, variables) || null,
     );
   }
 
   if (style.description !== undefined) {
     embed.setDescription(
-      replaceEmbedVariables(
-        style.description,
-        variables,
-      ) || null,
+      replaceEmbedVariables(style.description, variables) || null,
     );
   }
 
@@ -213,15 +227,11 @@ export function applyEmbedStyle(
   }
 
   if (style.image !== undefined) {
-    embed.setImage(
-      style.image || null,
-    );
+    embed.setImage(style.image || null);
   }
 
   if (style.thumbnail !== undefined) {
-    embed.setThumbnail(
-      style.thumbnail || null,
-    );
+    embed.setThumbnail(style.thumbnail || null);
   }
 
   if (style.color !== undefined) {
@@ -231,14 +241,8 @@ export function applyEmbedStyle(
   if (style.fields !== undefined) {
     embed.setFields(
       ...style.fields.map((field) => ({
-        name: replaceEmbedVariables(
-          field.name,
-          variables,
-        ),
-        value: replaceEmbedVariables(
-          field.value,
-          variables,
-        ),
+        name: replaceEmbedVariables(field.name, variables),
+        value: replaceEmbedVariables(field.value, variables),
         inline: field.inline,
       })),
     );
