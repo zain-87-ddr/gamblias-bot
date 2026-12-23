@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   Events,
@@ -13,6 +12,7 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { sendRoleLog } from "../logs/index.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
+import { canManageMemberByHierarchy } from "../moderation/hierarchy.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 
@@ -145,6 +145,14 @@ async function handleRoleCommand(
     await fail(
       "لازم تعمل منشن للعضو أو تستخدم Reply على رسالته.\nمثال:\n`.رول @العضو admin`",
       "Mention a member or reply to their message.\nExample:\n`.role @member admin`",
+    );
+    return;
+  }
+
+  if (!canManageMemberByHierarchy(message.member, target)) {
+    await fail(
+      "🚫 لا يمكنك تعديل رتب عضو رتبته أعلى منك أو مساوية لرتبتك.",
+      "🚫 You cannot manage a member whose highest role is equal to or higher than yours.",
     );
     return;
   }
