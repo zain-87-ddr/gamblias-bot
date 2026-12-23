@@ -1,4 +1,3 @@
-
 import {
   AttachmentBuilder,
   type TextChannel,
@@ -16,29 +15,40 @@ export async function createTicketTranscript(
       ...(before ? { before } : {}),
     });
 
-    if (batch.size === 0) break;
+    if (batch.size === 0) {
+      break;
+    }
 
-    const ordered = [...batch.values()].reverse();
-
-    for (const message of ordered) {
+    // Discord returns the newest messages first.
+    // Keep that order here, then reverse everything once at the end.
+    for (const message of batch.values()) {
       const timestamp = message.createdAt.toISOString();
-      const author = `${message.author.tag} (${message.author.id})`;
-      const content = message.content || "[No text content]";
+      const author =
+        `${message.author.tag} (${message.author.id})`;
 
-      const attachments = message.attachments.size
-        ? `\nAttachments: ${[...message.attachments.values()]
+      const content =
+        message.content || "[No text content]";
+
+      const attachments = message.attachments.size > 0
+        ? `\nAttachments:\n${[...message.attachments.values()]
             .map((attachment) => attachment.url)
-            .join(", ")}`
+            .join("\n")}`
+        : "";
+
+      const embeds = message.embeds.length > 0
+        ? `\nEmbeds: ${message.embeds.length}`
         : "";
 
       messages.push(
-        `[${timestamp}] ${author}\n${content}${attachments}`,
+        `[${timestamp}] ${author}\n${content}${attachments}${embeds}`,
       );
     }
 
     before = batch.last()?.id;
 
-    if (batch.size < 100 || !before) break;
+    if (batch.size < 100 || !before) {
+      break;
+    }
   }
 
   const transcript = [
