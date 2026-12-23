@@ -1,4 +1,3 @@
-
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -318,13 +317,15 @@ async function sendConfiguredTicketLog(
       configuredChannel?.type === ChannelType.GuildText &&
       configuredChannel.isSendable()
     ) {
-      const embed = new EmbedBuilder()
+      const ticketMention = `${channel} (\`${channel.id}\`)`;
+
+      const baseEmbed = new EmbedBuilder()
         .setColor(0x5865f2)
         .setTitle(title)
         .addFields(
           {
             name: language === "ar" ? "التذكرة" : "Ticket",
-            value: `${channel} (\`${channel.id}\`)`,
+            value: ticketMention,
             inline: true,
           },
           {
@@ -339,6 +340,20 @@ async function sendConfiguredTicketLog(
         )
         .setFooter({ text: `${guild.name} System` })
         .setTimestamp();
+
+      const embed = applyEmbedStyle(
+        guild.id,
+        "log-ticket",
+        baseEmbed,
+        {
+          server: guild.name,
+          action: title,
+          member: member.toString(),
+          ticket: ticketMention,
+          channel: channel.toString(),
+          type: typeName,
+        },
+      );
 
       await configuredChannel.send({ embeds: [embed] });
       return;
