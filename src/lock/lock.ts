@@ -99,11 +99,11 @@ export function registerLockSystem(client: Client) {
           "lock",
           new EmbedBuilder()
             .setColor(0xed4245)
-            .setTitle(t("🔒 تم قفل القناة", "🔒 Channel Locked"))
+            .setTitle(t("تم قفل القناة", "Channel Locked"))
             .setDescription(
               t(
-                `📍 **القناة:** ${channel}\n🛡️ **بواسطة:** ${message.member}`,
-                `📍 **Channel:** ${channel}\n🛡️ **By:** ${message.member}`,
+                `**القناة:** ${channel}\n**بواسطة:** ${message.member}`,
+                `**Channel:** ${channel}\n**By:** ${message.member}`,
               ),
             )
             .setTimestamp()
@@ -130,11 +130,11 @@ export function registerLockSystem(client: Client) {
         "unlock",
         new EmbedBuilder()
           .setColor(0x57f287)
-          .setTitle(t("🔓 تم فتح القناة", "🔓 Channel Unlocked"))
+          .setTitle(t("تم فتح القناة", "Channel Unlocked"))
           .setDescription(
             t(
-              `📍 **القناة:** ${channel}\n🛡️ **بواسطة:** ${message.member}`,
-              `📍 **Channel:** ${channel}\n🛡️ **By:** ${message.member}`,
+              `**القناة:** ${channel}\n**بواسطة:** ${message.member}`,
+              `**Channel:** ${channel}\n**By:** ${message.member}`,
             ),
           )
           .setTimestamp()
@@ -158,7 +158,7 @@ export function registerLockSystem(client: Client) {
           content: language === "ar"
             ? "❌ حصل خطأ أثناء قفل أو فتح القناة."
             : "❌ An error occurred while locking or unlocking the channel.",
-        });
+        }).catch(() => {});
       }
     }
   });
