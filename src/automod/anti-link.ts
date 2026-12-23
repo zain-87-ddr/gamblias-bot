@@ -1,4 +1,3 @@
-
 import {
   EmbedBuilder,
   Events,
@@ -9,7 +8,8 @@ import {
 
 import { ALLOWED_LINK_DOMAINS } from "./allowed-domains.js";
 import { sendAutoModLog } from "../logs/index.ts";
-import { guildText, getGuildTextLanguage } from "../i18n/runtime.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import { applyEmbedStyle } from "../embeds/store.ts";
 
 const LINK_PATTERN = /https?:\/\/[^\s<>()]+/gi;
 
@@ -45,7 +45,12 @@ function hasBlockedLink(content: string) {
 async function createLinkEmbed(message: Message) {
   const language = await getGuildTextLanguage(message.guild!.id);
 
-  return new EmbedBuilder()
+  const reason =
+    language === "ar"
+      ? "إرسال روابط غير مسموح بها"
+      : "Posting a link that is not allowed";
+
+  const embed = new EmbedBuilder()
     .setColor(0xf59e0b)
     .setTitle(
       language === "ar"
@@ -60,10 +65,7 @@ async function createLinkEmbed(message: Message) {
       },
       {
         name: language === "ar" ? "📝 السبب" : "📝 Reason",
-        value:
-          language === "ar"
-            ? "إرسال روابط غير مسموح بها"
-            : "Posting a link that is not allowed",
+        value: reason,
         inline: false,
       },
     )
@@ -74,6 +76,19 @@ async function createLinkEmbed(message: Message) {
       }),
     )
     .setTimestamp();
+
+  return applyEmbedStyle(
+    message.guild!.id,
+    "automod",
+    embed,
+    {
+      member: message.author.toString(),
+      reason,
+      action: language === "ar" ? "حذف الرسالة" : "Message Deleted",
+      channel: message.channel.toString(),
+      count: 1,
+    },
+  );
 }
 
 async function handleLink(message: Message) {
