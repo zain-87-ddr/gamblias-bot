@@ -3,16 +3,22 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ChannelType,
   EmbedBuilder,
   Events,
   ModalBuilder,
+  PermissionFlagsBits,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
   TextInputBuilder,
   TextInputStyle,
   type Client,
+  type Guild,
   type ModalActionRowComponentBuilder,
   type TextChannel,
+  type ButtonInteraction,
+  type StringSelectMenuInteraction,
+  type Interaction,
 } from "discord.js";
 
 import {
@@ -23,19 +29,12 @@ import {
 } from "./ticket-panel-settings.ts";
 
 import {
-  TICKET_TYPES,
   createTicket,
   isValidTicketType,
 } from "./ticket.ts";
 
-import {
-  findOpenTicketByOwner,
-  getTicketGuildConfig,
-} from "./ticket-store.ts";
-
-import type {
-  GuildLanguage,
-} from "../settings/guild-settings.ts";
+import { findOpenTicketByOwner } from "./ticket-store.ts";
+import type { GuildLanguage } from "../settings/guild-settings.ts";
 
 const LANGUAGE_BUTTON_AR = "ticket_panel_language_ar";
 const LANGUAGE_BUTTON_EN = "ticket_panel_language_en";
@@ -65,7 +64,7 @@ function addOptionalEmoji(
   try {
     builder.setEmoji(value);
   } catch {
-    // An invalid optional emoji must not prevent the panel from working.
+    // Ignore invalid optional emojis.
   }
 }
 
@@ -148,21 +147,21 @@ export async function sendConfiguredTicketPanel(
   return message;
 }
 
-async function refreshConfiguredPanel(guild: NonNullable<
-  Parameters<NonNullable<Client["guilds"]["cache"]["get"]>>[0]
->) {
+async function refreshConfiguredPanel(guild: Guild) {
   const settings = await getTicketPanelSettings(guild.id);
 
   if (!settings.panelMessageId) return;
 
-  const config = await getTicketGuildConfig(guild.id);
-  if (!config.panelChannelId) return;
+  const channelConfig = await import("./ticket-store.ts")
+    .then((module) => module.getTicketGuildConfig(guild.id));
+
+  if (!channelConfig.panelChannelId) return;
 
   const channel = await guild.channels.fetch(
-    config.panelChannelId,
+    channelConfig.panelChannelId,
   ).catch(() => null);
 
-  if (!channel || channel.type !== 0) return;
+  if (!channel || channel.type !== ChannelType.GuildText) return;
 
   const message = await channel.messages.fetch(
     settings.panelMessageId,
@@ -217,23 +216,16 @@ function addModalInput(
 }
 
 async function showPanelModal(
-  interaction: import("discord.js").ButtonInteraction,
+  interaction: ButtonInteraction,
   language: TicketPanelLanguage,
 ) {
-  const settings = await getTicketPanelSettings(
-    interaction.guild!.id,
-  );
-
-  const values = language === "ar"
-    ? settings.arabic
-    : settings.english;
+  const settings = await getTicketPanelSettings(interaction.guild!.id);
+  const values = language === "ar" ? settings.arabic : settings.english;
 
   const modal = new ModalBuilder()
     .setCustomId(`tpe:panel-modal:${language}`)
     .setTitle(
-      language === "ar"
-        ? "تعديل محتوى اللوحة"
-        : "Edit Panel Content",
+      language === "ar" ? "تعديل محتوى اللوحة" : "Edit Panel Content",
     );
 
   addModalInput(
@@ -261,23 +253,16 @@ async function showPanelModal(
 }
 
 async function showLanguageButtonModal(
-  interaction: import("discord.js").ButtonInteraction,
+  interaction: ButtonInteraction,
   language: TicketPanelLanguage,
 ) {
-  const settings = await getTicketPanelSettings(
-    interaction.guild!.id,
-  );
-
-  const values = language === "ar"
-    ? settings.arabic
-    : settings.english;
+  const settings = await getTicketPanelSettings(interaction.guild!.id);
+  const values = language === "ar" ? settings.arabic : settings.english;
 
   const modal = new ModalBuilder()
     .setCustomId(`tpe:language-button-modal:${language}`)
     .setTitle(
-      language === "ar"
-        ? "تعديل زر اللغة"
-        : "Edit Language Button",
+      language === "ar" ? "تعديل زر اللغة" : "Edit Language Button",
     );
 
   addModalInput(
@@ -293,7 +278,7 @@ async function showLanguageButtonModal(
 }
 
 async function showServiceModal(
-  interaction: import("discord.js").StringSelectMenuInteraction,
+  interaction: StringSelectMenuInteraction,
   language: TicketPanelLanguage,
 ) {
   const key = interaction.values[0];
@@ -306,19 +291,12 @@ async function showServiceModal(
     return;
   }
 
-  const settings = await getTicketPanelSettings(
-    interaction.guild!.id,
-  );
-
+  const settings = await getTicketPanelSettings(interaction.guild!.id);
   const values = settings.services[key][language];
 
   const modal = new ModalBuilder()
     .setCustomId(`tpe:service-modal:${language}:${key}`)
-    .setTitle(
-      language === "ar"
-        ? "تعديل الخدمة"
-        : "Edit Service",
-    );
+    .setTitle(language === "ar" ? "تعديل الخدمة" : "Edit Service");
 
   addModalInput(
     modal,
@@ -337,12 +315,10 @@ async function showServiceModal(
 }
 
 async function showEditorOptions(
-  interaction: import("discord.js").ButtonInteraction,
+  interaction: ButtonInteraction,
   language: TicketPanelLanguage,
 ) {
-  const settings = await getTicketPanelSettings(
-    interaction.guild!.id,
-  );
+  const settings = await getTicketPanelSettings(interaction.guild!.id);
 
   const serviceMenu = new StringSelectMenuBuilder()
     .setCustomId(`tpe:service:${language}`)
@@ -367,19 +343,11 @@ async function showEditorOptions(
     .addComponents(
       new ButtonBuilder()
         .setCustomId(`tpe:panel:${language}`)
-        .setLabel(
-          language === "ar"
-            ? "تعديل نصوص اللوحة"
-            : "Edit Panel Text",
-        )
+        .setLabel(language === "ar" ? "تعديل نصوص اللوحة" : "Edit Panel Text")
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
         .setCustomId(`tpe:language-button:${language}`)
-        .setLabel(
-          language === "ar"
-            ? "تعديل زر اللغة"
-            : "Edit Language Button",
-        )
+        .setLabel(language === "ar" ? "تعديل زر اللغة" : "Edit Language Button")
         .setStyle(ButtonStyle.Secondary),
     );
 
@@ -387,16 +355,15 @@ async function showEditorOptions(
     .addComponents(serviceMenu);
 
   await interaction.update({
-    content:
-      language === "ar"
-        ? "اختار الجزء اللي عايز تعدّله."
-        : "Choose the part you want to edit.",
+    content: language === "ar"
+      ? "اختار الجزء اللي عايز تعدّله."
+      : "Choose the part you want to edit.",
     components: [buttons, menuRow],
   });
 }
 
 async function handleEditorInteraction(
-  interaction: import("discord.js").Interaction,
+  interaction: Interaction,
 ): Promise<boolean> {
   if (!interaction.guild) return false;
 
@@ -404,9 +371,7 @@ async function handleEditorInteraction(
     interaction.isButton() &&
     interaction.customId.startsWith("tpe:")
   ) {
-    if (!interaction.memberPermissions?.has(
-      PermissionFlagsBits.Administrator,
-    )) {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       await interaction.reply({
         content: "Administrator permission is required.",
         ephemeral: true,
@@ -418,7 +383,6 @@ async function handleEditorInteraction(
 
     if (parts[1] === "language") {
       const language = parts[2] as TicketPanelLanguage;
-
       if (language !== "ar" && language !== "en") return true;
 
       await showEditorOptions(interaction, language);
@@ -426,18 +390,18 @@ async function handleEditorInteraction(
     }
 
     if (parts[1] === "panel") {
-      await showPanelModal(
-        interaction,
-        parts[2] as TicketPanelLanguage,
-      );
+      const language = parts[2] as TicketPanelLanguage;
+      if (language !== "ar" && language !== "en") return true;
+
+      await showPanelModal(interaction, language);
       return true;
     }
 
     if (parts[1] === "language-button") {
-      await showLanguageButtonModal(
-        interaction,
-        parts[2] as TicketPanelLanguage,
-      );
+      const language = parts[2] as TicketPanelLanguage;
+      if (language !== "ar" && language !== "en") return true;
+
+      await showLanguageButtonModal(interaction, language);
       return true;
     }
   }
@@ -446,9 +410,7 @@ async function handleEditorInteraction(
     interaction.isStringSelectMenu() &&
     interaction.customId.startsWith("tpe:service:")
   ) {
-    if (!interaction.memberPermissions?.has(
-      PermissionFlagsBits.Administrator,
-    )) {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       await interaction.reply({
         content: "Administrator permission is required.",
         ephemeral: true,
@@ -456,9 +418,8 @@ async function handleEditorInteraction(
       return true;
     }
 
-    const language = interaction.customId.endsWith(":ar")
-      ? "ar"
-      : "en";
+    const language: TicketPanelLanguage =
+      interaction.customId.endsWith(":ar") ? "ar" : "en";
 
     await showServiceModal(interaction, language);
     return true;
@@ -468,9 +429,7 @@ async function handleEditorInteraction(
     interaction.isModalSubmit() &&
     interaction.customId.startsWith("tpe:")
   ) {
-    if (!interaction.memberPermissions?.has(
-      PermissionFlagsBits.Administrator,
-    )) {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       await interaction.reply({
         content: "Administrator permission is required.",
         ephemeral: true,
@@ -494,21 +453,17 @@ async function handleEditorInteraction(
 
       await updateTicketPanelSettings(
         interaction.guild.id,
-        language === "ar"
-          ? { arabic: values }
-          : { english: values },
+        language === "ar" ? { arabic: values } : { english: values },
       );
 
       await refreshConfiguredPanel(interaction.guild);
 
       await interaction.reply({
-        content:
-          language === "ar"
-            ? "تم حفظ تعديلات اللوحة."
-            : "Panel changes saved.",
+        content: language === "ar"
+          ? "تم حفظ تعديلات اللوحة."
+          : "Panel changes saved.",
         ephemeral: true,
       });
-
       return true;
     }
 
@@ -520,27 +475,22 @@ async function handleEditorInteraction(
 
       await updateTicketPanelSettings(
         interaction.guild.id,
-        language === "ar"
-          ? { arabic: values }
-          : { english: values },
+        language === "ar" ? { arabic: values } : { english: values },
       );
 
       await refreshConfiguredPanel(interaction.guild);
 
       await interaction.reply({
-        content:
-          language === "ar"
-            ? "تم حفظ تعديلات زر اللغة."
-            : "Language button changes saved.",
+        content: language === "ar"
+          ? "تم حفظ تعديلات زر اللغة."
+          : "Language button changes saved.",
         ephemeral: true,
       });
-
       return true;
     }
 
     if (parts[1] === "service-modal") {
       const key = parts[3];
-
       if (!key || !isServiceKey(key)) return true;
 
       const values = {
@@ -549,25 +499,20 @@ async function handleEditorInteraction(
         emoji: interaction.fields.getTextInputValue("service_emoji"),
       };
 
-      await updateTicketPanelSettings(
-        interaction.guild.id,
-        {
-          services: {
-            [key]: {
-              [language]: values,
-            },
+      await updateTicketPanelSettings(interaction.guild.id, {
+        services: {
+          [key]: {
+            [language]: values,
           },
         },
-      );
-
-      await interaction.reply({
-        content:
-          language === "ar"
-            ? "تم حفظ تعديلات الخدمة."
-            : "Service changes saved.",
-        ephemeral: true,
       });
 
+      await interaction.reply({
+        content: language === "ar"
+          ? "تم حفظ تعديلات الخدمة."
+          : "Service changes saved.",
+        ephemeral: true,
+      });
       return true;
     }
   }
@@ -580,9 +525,7 @@ export function registerTicketPanelFlow(client: Client) {
     if (!interaction.guild) return;
 
     try {
-      if (await handleEditorInteraction(interaction)) {
-        return;
-      }
+      if (await handleEditorInteraction(interaction)) return;
 
       if (
         interaction.isButton() &&
@@ -592,18 +535,11 @@ export function registerTicketPanelFlow(client: Client) {
         )
       ) {
         const language: GuildLanguage =
-          interaction.customId === LANGUAGE_BUTTON_AR
-            ? "ar"
-            : "en";
+          interaction.customId === LANGUAGE_BUTTON_AR ? "ar" : "en";
 
-        const settings = await getTicketPanelSettings(
-          interaction.guild.id,
-        );
-
+        const settings = await getTicketPanelSettings(interaction.guild.id);
         const languageSettings =
-          language === "ar"
-            ? settings.arabic
-            : settings.english;
+          language === "ar" ? settings.arabic : settings.english;
 
         const embed = new EmbedBuilder()
           .setColor(settings.color)
@@ -615,7 +551,6 @@ export function registerTicketPanelFlow(client: Client) {
           components: [createServiceMenu(language, settings)],
           ephemeral: true,
         });
-
         return;
       }
 
@@ -637,13 +572,9 @@ export function registerTicketPanelFlow(client: Client) {
         }
 
         const language: GuildLanguage =
-          interaction.customId === SERVICE_MENU_AR
-            ? "ar"
-            : "en";
+          interaction.customId === SERVICE_MENU_AR ? "ar" : "en";
 
-        await interaction.deferReply({
-          ephemeral: true,
-        });
+        await interaction.deferReply({ ephemeral: true });
 
         const member = await interaction.guild.members.fetch(
           interaction.user.id,
@@ -655,10 +586,9 @@ export function registerTicketPanelFlow(client: Client) {
         );
 
         if (existing) {
-          const existingChannel =
-            await interaction.guild.channels.fetch(
-              existing.channelId,
-            ).catch(() => null);
+          const existingChannel = await interaction.guild.channels.fetch(
+            existing.channelId,
+          ).catch(() => null);
 
           if (existingChannel) {
             await interaction.editReply({
@@ -670,11 +600,15 @@ export function registerTicketPanelFlow(client: Client) {
           }
         }
 
+        const settings = await getTicketPanelSettings(interaction.guild.id);
+        const customTypeName = settings.services[selectedType as TicketServiceKey][language].name;
+
         const channel = await createTicket(
           interaction.guild,
           member,
           selectedType,
           language,
+          customTypeName,
         );
 
         await interaction.editReply({
@@ -686,8 +620,7 @@ export function registerTicketPanelFlow(client: Client) {
     } catch (error) {
       console.error("[Ticket Panel Flow] Interaction error:", error);
 
-      const message =
-        "An error occurred while processing the ticket panel.";
+      const message = "An error occurred while processing the ticket panel.";
 
       if (interaction.isRepliable()) {
         if (interaction.deferred || interaction.replied) {
