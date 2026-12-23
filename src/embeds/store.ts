@@ -1,4 +1,3 @@
-
 import {
   mkdirSync,
   readFileSync,
@@ -25,6 +24,7 @@ export type EmbedTemplate =
   | "unlock"
   | "nickname"
   | "welcome"
+  | "automod"
   | "log-ban"
   | "log-timeout"
   | "log-warn"
