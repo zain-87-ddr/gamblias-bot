@@ -1,3 +1,4 @@
+
 import type { GuildLanguage } from "../settings/guild-settings.ts";
 
 const translations = {
@@ -14,17 +15,17 @@ const translations = {
     "setup.saved": "تم حفظ اللغة العربية بنجاح.",
     "setup.changed": "تم تغيير لغة السيرفر إلى العربية بنجاح.",
     "setup.current": "اللغة الحالية للسيرفر: العربية.",
-    "setup.adminOnly": "❌ لازم تكون Administrator لاستخدام إعدادات النظام.",
-    "setup.guildOnly": "❌ لازم تستخدم الأمر داخل سيرفر.",
+    "setup.adminOnly": "لازم تكون Administrator لاستخدام إعدادات النظام.",
+    "setup.guildOnly": "الأمر ده لازم يتستخدم داخل سيرفر.",
     "setup.timeout": "انتهى وقت اختيار اللغة. استخدم /setup للمحاولة مرة تانية.",
-    "setup.error": "❌ حصل خطأ أثناء حفظ إعدادات اللغة.",
+    "setup.error": "حصل خطأ أثناء حفظ إعدادات اللغة.",
     "setup.otherUser": "القائمة دي مخصصة للشخص اللي بدأ الإعداد.",
 
     // Common
-    "common.error": "❌ حصل خطأ غير متوقع. حاول مرة تانية.",
-    "common.guildOnly": "❌ الأمر ده لازم يتستخدم داخل سيرفر.",
-    "common.permissionDenied": "❌ معندكش صلاحية لاستخدام الأمر ده.",
-    "common.botError": "❌ حصل خطأ أثناء تنفيذ العملية.",
+    "common.error": "حصل خطأ غير متوقع. حاول مرة تانية.",
+    "common.guildOnly": "الأمر ده لازم يتستخدم داخل سيرفر.",
+    "common.permissionDenied": "معندكش صلاحية لاستخدام الأمر ده.",
+    "common.botError": "حصل خطأ أثناء تنفيذ العملية.",
     "common.unknown": "غير معروف",
     "common.enabled": "مفعّل",
     "common.disabled": "غير مفعّل",
@@ -32,17 +33,17 @@ const translations = {
 
     // Ping
     "ping.description": "اختبر استجابة البوت.",
-    "ping.response": "🏓 Pong!",
+    "ping.response": "Pong!",
     "ping.gatewayLatency": "سرعة اتصال البوابة",
 
     // Logs
     "logs.category": "سجلات النظام",
     "logs.setup.description": "إنشاء قنوات سجلات النظام.",
-    "logs.setup.success": "✅ تم إعداد قنوات السجلات بنجاح.",
+    "logs.setup.success": "تم إعداد قنوات السجلات بنجاح.",
     "logs.setup.created": "القنوات الجديدة",
     "logs.setup.existing": "القنوات الموجودة مسبقًا",
-    "logs.setup.permission": "❌ لازم تكون Administrator لإعداد السجلات.",
-    "logs.setup.error": "❌ حصل خطأ أثناء إعداد قنوات السجلات.",
+    "logs.setup.permission": "لازم تكون Administrator لإعداد السجلات.",
+    "logs.setup.error": "حصل خطأ أثناء إعداد قنوات السجلات.",
 
     // Tickets
     "tickets.panel.title": "نظام التذاكر",
@@ -57,17 +58,17 @@ const translations = {
     "tickets.closed": "تم قفل التذكرة.",
     "tickets.claimed": "تم استلام التذكرة.",
     "tickets.addedMember": "تمت إضافة العضو للتذكرة.",
-    "tickets.unknownType": "❌ نوع التذكرة غير معروف.",
-    "tickets.noPermission": "❌ معندكش صلاحية لإدارة التذاكر.",
-    "tickets.notFound": "❌ مش قادر أوصل للتذكرة.",
-    "tickets.duplicate": "❌ عندك تذكرة مفتوحة بالفعل.",
-    "tickets.error": "❌ حصل خطأ أثناء تنفيذ عملية التذكرة.",
+    "tickets.unknownType": "نوع التذكرة غير معروف.",
+    "tickets.noPermission": "معندكش صلاحية لإدارة التذاكر.",
+    "tickets.notFound": "مش قادر أوصل للتذكرة.",
+    "tickets.duplicate": "عندك تذكرة مفتوحة بالفعل.",
+    "tickets.error": "حصل خطأ أثناء تنفيذ عملية التذكرة.",
 
     // Auto Role
     "autorole.title": "الرتبة التلقائية",
     "autorole.select": "اختار الرتبة التلقائية",
     "autorole.saved": "تم حفظ الرتبة التلقائية.",
-    "autorole.error": "❌ حصل خطأ أثناء إعداد الرتبة التلقائية.",
+    "autorole.error": "حصل خطأ أثناء إعداد الرتبة التلقائية.",
   },
 
   en: {
@@ -83,17 +84,17 @@ const translations = {
     "setup.saved": "The server language has been saved as English.",
     "setup.changed": "The server language has been changed to English.",
     "setup.current": "Current server language: English.",
-    "setup.adminOnly": "❌ You must be an Administrator to use system setup.",
-    "setup.guildOnly": "❌ This command must be used inside a server.",
+    "setup.adminOnly": "You must be an Administrator to use system setup.",
+    "setup.guildOnly": "This command must be used inside a server.",
     "setup.timeout": "Language selection timed out. Use /setup to try again.",
-    "setup.error": "❌ An error occurred while saving the language settings.",
+    "setup.error": "An error occurred while saving the language settings.",
     "setup.otherUser": "This menu belongs to the administrator who started setup.",
 
     // Common
-    "common.error": "❌ An unexpected error occurred. Please try again.",
-    "common.guildOnly": "❌ This command must be used inside a server.",
-    "common.permissionDenied": "❌ You don't have permission to use this command.",
-    "common.botError": "❌ An error occurred while performing this operation.",
+    "common.error": "An unexpected error occurred. Please try again.",
+    "common.guildOnly": "This command must be used inside a server.",
+    "common.permissionDenied": "You don't have permission to use this command.",
+    "common.botError": "An error occurred while performing this operation.",
     "common.unknown": "Unknown",
     "common.enabled": "Enabled",
     "common.disabled": "Disabled",
@@ -101,17 +102,17 @@ const translations = {
 
     // Ping
     "ping.description": "Check whether the bot is responding.",
-    "ping.response": "🏓 Pong!",
+    "ping.response": "Pong!",
     "ping.gatewayLatency": "Gateway latency",
 
     // Logs
     "logs.category": "system-logs",
     "logs.setup.description": "Create the system logging channels.",
-    "logs.setup.success": "✅ The logging channels have been configured successfully.",
+    "logs.setup.success": "The logging channels have been configured successfully.",
     "logs.setup.created": "New channels",
     "logs.setup.existing": "Channels already present",
-    "logs.setup.permission": "❌ You must be an Administrator to configure logging.",
-    "logs.setup.error": "❌ An error occurred while configuring logging channels.",
+    "logs.setup.permission": "You must be an Administrator to configure logging.",
+    "logs.setup.error": "An error occurred while configuring logging channels.",
 
     // Tickets
     "tickets.panel.title": "Ticket System",
@@ -126,31 +127,50 @@ const translations = {
     "tickets.closed": "The ticket has been closed.",
     "tickets.claimed": "The ticket has been claimed.",
     "tickets.addedMember": "The member was added to the ticket.",
-    "tickets.unknownType": "❌ Unknown ticket type.",
-    "tickets.noPermission": "❌ You don't have permission to manage tickets.",
-    "tickets.notFound": "❌ I couldn't find this ticket.",
-    "tickets.duplicate": "❌ You already have an open ticket.",
-    "tickets.error": "❌ An error occurred while processing the ticket.",
+    "tickets.unknownType": "Unknown ticket type.",
+    "tickets.noPermission": "You don't have permission to manage tickets.",
+    "tickets.notFound": "I couldn't find this ticket.",
+    "tickets.duplicate": "You already have an open ticket.",
+    "tickets.error": "An error occurred while processing the ticket.",
 
     // Auto Role
     "autorole.title": "Automatic Role",
     "autorole.select": "Choose the automatic role",
     "autorole.saved": "The automatic role has been saved.",
-    "autorole.error": "❌ An error occurred while configuring the automatic role.",
+    "autorole.error": "An error occurred while configuring the automatic role.",
   },
 } as const satisfies Record<GuildLanguage, Record<string, string>>;
 
 export type TranslationKey = keyof typeof translations.ar;
 
+export type TranslationValues = Record<
+  string,
+  string | number
+>;
+
 /**
  * Returns a translated string.
- * All keys must exist in both language dictionaries.
+ * Optional values replace placeholders such as {member} or {count}.
  */
 export function t(
   language: GuildLanguage,
   key: TranslationKey,
+  values?: TranslationValues,
 ): string {
-  return translations[language][key];
+  let result: string = translations[language][key];
+
+  if (!values) {
+    return result;
+  }
+
+  for (const [name, value] of Object.entries(values)) {
+    result = result.replaceAll(
+      `{${name}}`,
+      String(value),
+    );
+  }
+
+  return result;
 }
 
 /**
@@ -164,14 +184,13 @@ export function normalizeLanguage(
 
 /**
  * Creates a server-specific system identity.
- * The name is generated dynamically, so it follows guild renames.
  */
 export function getSystemName(guildName: string): string {
   return `${guildName} System`;
 }
 
 /**
- * Discord language direction helper for UI builders.
+ * Discord language direction helper.
  */
 export function isRightToLeft(
   language: GuildLanguage,
