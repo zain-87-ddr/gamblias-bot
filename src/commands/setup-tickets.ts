@@ -1,93 +1,88 @@
+
 import {
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from "discord.js";
 
-import type { BotCommand } from "../types/command.ts";
+import type { BotCommand } from "../types/command.js";
 
-import {
-  getGuildLanguageOrDefault,
-  setWelcomeChannelId,
-} from "../settings/guild-settings.ts";
+import { sendTicketPanel } from "../tickets/ticket.ts";
+import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
+import { setTicketGuildConfig } from "../tickets/ticket-store.ts";
 
-export const welcomeCommand: BotCommand = {
+export const setupTicketsCommand: BotCommand = {
   data: new SlashCommandBuilder()
-    .setName("welcome")
-    .setDescription("Set this channel as the welcome channel.")
+    .setName("setup-tickets")
+    .setDescription("Configure and send the ticket system panel.")
+    .addRoleOption((option) =>
+      option
+        .setName("manager_role")
+        .setDescription("Role responsible for managing tickets.")
+        .setRequired(true),
+    )
     .setDefaultMemberPermissions(
       PermissionFlagsBits.Administrator,
     ),
 
   async execute(interaction) {
-    if (!interaction.guild) {
+    const guild = interaction.guild;
+
+    if (!guild) {
       await interaction.reply({
-        content: "This command can only be used inside a server.",
+        content: "❌ This command must be used inside a server.",
         ephemeral: true,
       });
       return;
     }
 
-    const language = await getGuildLanguageOrDefault(
-      interaction.guild.id,
-    );
+    const language = await getGuildLanguageOrDefault(guild.id);
+    const managerRole = interaction.options.getRole("manager_role");
 
-    if (
-      !interaction.memberPermissions?.has(
-        PermissionFlagsBits.Administrator,
-      )
-    ) {
+    if (!managerRole || managerRole.guild.id !== guild.id) {
       await interaction.reply({
-        content:
-          language === "ar"
-            ? "❌ الأمر ده متاح لمديري السيرفر فقط."
-            : "❌ Only server administrators can use this command.",
+        content: language === "ar"
+          ? "❌ اختار رتبة صحيحة من نفس السيرفر."
+          : "❌ Select a valid role from this server.",
         ephemeral: true,
       });
       return;
     }
 
-    const channel = interaction.channel;
-
-    if (
-      !channel ||
-      !channel.isTextBased() ||
-      !channel.isSendable()
-    ) {
+    if (!interaction.channel?.isTextBased()) {
       await interaction.reply({
-        content:
-          language === "ar"
-            ? "❌ لازم تستخدم الأمر داخل قناة نصية."
-            : "❌ You must use this command in a text channel.",
+        content: language === "ar"
+          ? "❌ مش قادر أرسل لوحة التذاكر في القناة دي."
+          : "❌ I can't send the ticket panel in this channel.",
         ephemeral: true,
       });
       return;
     }
+
+    await interaction.deferReply({ ephemeral: true });
 
     try {
-      await setWelcomeChannelId(
-        interaction.guild.id,
-        channel.id,
-      );
+      await setTicketGuildConfig(guild.id, {
+        staffRoleId: managerRole.id,
+        panelChannelId: interaction.channel.id,
+      });
 
-      await interaction.reply({
-        content:
-          language === "ar"
-            ? `✅ تم تحديد ${channel} كقناة ترحيب.\n\nأي عضو جديد يدخل السيرفر هتتبعت له رسالة الترحيب هنا.`
-            : `✅ ${channel} is now the welcome channel.\n\nNew members will receive their welcome message here.`,
-        ephemeral: true,
+      await sendTicketPanel(interaction.channel as any);
+
+      await interaction.editReply({
+        content: language === "ar"
+          ? `✅ تم إعداد نظام التذاكر وإرسال اللوحة بنجاح.\n\n**رتبة مسؤول التذاكر:** ${managerRole}`
+          : `✅ The ticket system panel was configured and sent successfully.\n\n**Ticket Manager Role:** ${managerRole}`,
       });
     } catch (error) {
       console.error(
-        `Could not save welcome channel for guild ${interaction.guild.id}:`,
+        `[Tickets] Could not setup ticket system for ${guild.id}:`,
         error,
       );
 
-      await interaction.reply({
-        content:
-          language === "ar"
-            ? "❌ حصل خطأ أثناء حفظ إعدادات الترحيب."
-            : "❌ An error occurred while saving the welcome settings.",
-        ephemeral: true,
+      await interaction.editReply({
+        content: language === "ar"
+          ? "❌ حصل خطأ أثناء إعداد نظام التذاكر."
+          : "❌ An error occurred while setting up the ticket system.",
       });
     }
   },
