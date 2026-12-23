@@ -8,10 +8,7 @@ import { t } from "../i18n/index.ts";
 export const pingCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("ping")
-    .setDescription("Check whether the bot is responding.")
-    .setDescriptionLocalizations({
-      "ar": "اختبر استجابة البوت.",
-    }),
+    .setDescription("Check whether the bot is responding."),
 
   async execute(interaction) {
     const language = interaction.guild
