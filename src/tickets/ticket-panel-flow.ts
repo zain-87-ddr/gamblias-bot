@@ -24,7 +24,6 @@ import {
   getTicketPanelSettings,
   updateTicketPanelSettings,
   type TicketPanelLanguage,
-  type TicketPanelButtonStyle,
   type TicketServiceKey,
 } from "./ticket-panel-settings.ts";
 
@@ -55,32 +54,6 @@ function isServiceKey(value: string): value is TicketServiceKey {
   return SERVICE_KEYS.includes(value as TicketServiceKey);
 }
 
-function isButtonStyle(
-  value: string,
-): value is TicketPanelButtonStyle {
-  return (
-    value === "primary" ||
-    value === "secondary" ||
-    value === "success" ||
-    value === "danger"
-  );
-}
-
-function toDiscordButtonStyle(
-  value: TicketPanelButtonStyle,
-): ButtonStyle {
-  switch (value) {
-    case "primary":
-      return ButtonStyle.Primary;
-    case "secondary":
-      return ButtonStyle.Secondary;
-    case "success":
-      return ButtonStyle.Success;
-    case "danger":
-      return ButtonStyle.Danger;
-  }
-}
-
 function addOptionalEmoji(
   builder: ButtonBuilder | StringSelectMenuOptionBuilder,
   emoji: string,
@@ -101,12 +74,12 @@ function createLanguageButtons(
   const arabic = new ButtonBuilder()
     .setCustomId(LANGUAGE_BUTTON_AR)
     .setLabel(settings.arabic.languageButton || "العربية")
-    .setStyle(toDiscordButtonStyle(settings.arabic.languageButtonStyle));
+    .setStyle(ButtonStyle.Secondary);
 
   const english = new ButtonBuilder()
     .setCustomId(LANGUAGE_BUTTON_EN)
     .setLabel(settings.english.languageButton || "English")
-    .setStyle(toDiscordButtonStyle(settings.english.languageButtonStyle));
+    .setStyle(ButtonStyle.Secondary);
 
   addOptionalEmoji(arabic, settings.arabic.languageEmoji);
   addOptionalEmoji(english, settings.english.languageEmoji);
@@ -338,19 +311,6 @@ async function showComponentSettingsModal(
   addModalInput(
     modal,
     createTextInput(
-      "language_button_style",
-      language === "ar"
-        ? "لون الزر: primary / secondary / success / danger"
-        : "Button style: primary / secondary / success / danger",
-      values.languageButtonStyle,
-      TextInputStyle.Short,
-      20,
-    ),
-  );
-
-  addModalInput(
-    modal,
-    createTextInput(
       "services_menu_placeholder",
       language === "ar"
         ? "النص الظاهر أعلى قائمة الخدمات"
@@ -431,7 +391,7 @@ async function showEditorOptions(
       new ButtonBuilder()
         .setCustomId(`tpe:panel:${language}`)
         .setLabel(language === "ar" ? "تعديل نصوص اللوحة" : "Edit Panel Text")
-        .setStyle(ButtonStyle.Primary),
+        .setStyle(ButtonStyle.Secondary),
       new ButtonBuilder()
         .setCustomId(`tpe:language-button:${language}`)
         .setLabel(language === "ar" ? "تعديل زر اللغة" : "Edit Language Button")
@@ -593,24 +553,9 @@ async function handleEditorInteraction(
     }
 
     if (parts[1] === "components-modal") {
-      const style = interaction.fields
-        .getTextInputValue("language_button_style")
-        .trim()
-        .toLowerCase();
-
       const placeholder = interaction.fields
         .getTextInputValue("services_menu_placeholder")
         .trim();
-
-      if (!isButtonStyle(style)) {
-        await interaction.reply({
-          content: language === "ar"
-            ? "لون الزر غير صحيح. استخدم primary أو secondary أو success أو danger."
-            : "Invalid button style. Use primary, secondary, success, or danger.",
-          ephemeral: true,
-        });
-        return true;
-      }
 
       if (!placeholder) {
         await interaction.reply({
@@ -624,7 +569,6 @@ async function handleEditorInteraction(
 
       await updateTicketPanelSettings(interaction.guild.id, {
         [language === "ar" ? "arabic" : "english"]: {
-          languageButtonStyle: style,
           servicesMenuPlaceholder: placeholder,
         },
       });
