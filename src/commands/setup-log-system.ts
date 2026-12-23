@@ -28,10 +28,7 @@ const LOG_CHANNELS = [
 export const setupLogSystemCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("setup-log-system")
-    .setDescription("Create the server logging system.")
-    .setDescriptionLocalizations({
-      ar: "إنشاء نظام سجلات السيرفر.",
-    }),
+    .setDescription("Create the server logging system."),
 
   async execute(interaction) {
     const guild = interaction.guild;
